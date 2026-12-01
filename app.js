@@ -1,8 +1,9 @@
 // =========================================================================
-// المنصة التعليمية الافتراضية - الصف العاشر (app.js - الإصدار الآمن v12)
-// اتصال ذري موثّق مع Code.gs + حماية كاملة ضد XSS
+// المنصة التعليمية الافتراضية - الصف العاشر (app.js - الإصدار v13)
+// فصل العلمي والأدبي في البرنامج + تحديث تلقائي آمن + واجهة نظيفة
 // =========================================================================
 
+const APP_VERSION = "13";
 const MAX_DEVICE_SWITCHES = 3;
 const WEEK_DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const BREAK_1_TIME = "09:30 - 09:45";
@@ -14,8 +15,9 @@ let deferredPwaPrompt = null;
 let isSyncingNow = false;
 let isScheduleEditorDirty = false;
 let lookupDebounceTimer = null;
+const dirtyLinkInputs = new Set();
 
-// تنظيف أي بيانات حساسة قديمة كانت مخزنة محلياً في الإصدارات السابقة
+// تنظيف أي بيانات حساسة قديمة كانت مخزنة محلياً
 ["g10_admin_pin", "g10_admin_device_id", "g10_teachers_v9", "g10_hosts_v10", "g10_students_v9", "g10_logs_v9"].forEach(k => {
     try { localStorage.removeItem(k); } catch (e) {}
 });
@@ -102,7 +104,57 @@ function safeParseJSON(raw, fallback) {
 }
 
 // =========================================================================
-// 2. أيقونات التطبيق وتثبيت PWA
+// 2. التحديث التلقائي الآمن لكسر الكاش
+// =========================================================================
+function isUserActivelyEditing() {
+    if (isScheduleEditorDirty || isStaffLoggingIn || dirtyLinkInputs.size > 0) return true;
+    const active = document.activeElement;
+    if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return true;
+    const regModal = document.getElementById('student-reg-modal');
+    const loginModal = document.getElementById('login-modal');
+    if (regModal && !regModal.classList.contains('hidden')) return true;
+    if (loginModal && !loginModal.classList.contains('hidden')) return true;
+    const prepTab = document.getElementById('prep-tab');
+    if (prepTab && prepTab.classList.contains('active')) {
+        const t = document.getElementById('prep-title')?.value?.trim();
+        const n = document.getElementById('prep-notes')?.value?.trim();
+        if (t || n) return true;
+    }
+    return false;
+}
+
+function applyAppUpdateNow(newVer) {
+    try { sessionStorage.setItem('g10_auto_reloaded_v', String(newVer)); } catch (e) {}
+    const u = new URL(window.location.href);
+    u.searchParams.set('v', String(newVer));
+    window.location.replace(u.toString());
+}
+
+function showUpdateAvailableBanner(newVer) {
+    if (document.getElementById('auto-update-banner')) return;
+    const div = document.createElement('div');
+    div.id = 'auto-update-banner';
+    div.className = 'fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:w-96 z-50 bg-indigo-950 text-white px-4 py-3 rounded-xl shadow-xl border border-amber-400 flex items-center justify-between gap-3 text-xs font-bold';
+    div.innerHTML = `<span>🔄 يتوفر تحديث جديد للمنصة</span><button type="button" onclick="applyAppUpdateNow('${escapeHtml(newVer)}')" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-3 py-1.5 rounded-lg font-extrabold whitespace-nowrap">تحديث الآن</button>`;
+    document.body.appendChild(div);
+}
+
+function checkAutoUpdate(serverVersion) {
+    if (!serverVersion) return;
+    const sv = String(serverVersion).trim();
+    if (!sv || sv === APP_VERSION) return;
+
+    let alreadyTried = "";
+    try { alreadyTried = sessionStorage.getItem('g10_auto_reloaded_v') || ""; } catch (e) {}
+    if (alreadyTried === sv || isUserActivelyEditing()) {
+        showUpdateAvailableBanner(sv);
+        return;
+    }
+    applyAppUpdateNow(sv);
+}
+
+// =========================================================================
+// 3. أيقونات التطبيق وتثبيت PWA
 // =========================================================================
 function generateRealPngIcon(size) {
     const canvas = document.createElement('canvas');
@@ -210,7 +262,7 @@ function closePwaGuideModal() {
 }
 
 // =========================================================================
-// 3. معرّف الجهاز ومعرّف جلسة الطالب
+// 4. معرّف الجهاز ومعرّف جلسة الطالب
 // =========================================================================
 function setCookie(name, value, days) {
     try {
@@ -262,7 +314,7 @@ function saveSessionId(id) {
 let MY_SESSION_ID = getSavedSessionId();
 
 // =========================================================================
-// 4. الحالة العامة والبرنامج الأسبوعي
+// 5. الحالة العامة والبرنامج الأسبوعي (مساران مستقلان: علمي + أدبي)
 // =========================================================================
 const defaultPeriodTimes = [
     "08:00 - 08:45", "08:45 - 09:30",
@@ -270,31 +322,66 @@ const defaultPeriodTimes = [
     "11:30 - 12:15", "12:15 - 01:00"
 ];
 
-function createEmptyDaySlots() {
-    return Array.from({ length: 6 }, () => ({ subject: "فراغ", teacher: "", branch: "علمي وأدبي" }));
+function createEmptyBranchSlots() {
+    return Array.from({ length: 6 }, () => ({ subject: "فراغ", teacher: "" }));
 }
 
 function normalizeWeeklySchedule(ws) {
+    const makeDays = () => ({
+        "0": createEmptyBranchSlots(), "1": createEmptyBranchSlots(),
+        "2": createEmptyBranchSlots(), "3": createEmptyBranchSlots(), "4": createEmptyBranchSlots()
+    });
     const base = {
         periodTimes: [...defaultPeriodTimes],
-        days: {
-            "0": createEmptyDaySlots(), "1": createEmptyDaySlots(),
-            "2": createEmptyDaySlots(), "3": createEmptyDaySlots(), "4": createEmptyDaySlots()
-        }
+        sci: makeDays(),
+        lit: makeDays()
     };
     if (!ws || typeof ws !== 'object') return base;
+
     if (Array.isArray(ws.periodTimes) && ws.periodTimes.length === 6) {
         base.periodTimes = ws.periodTimes.map((t, idx) => (t && String(t).trim()) ? String(t).trim() : defaultPeriodTimes[idx]);
     }
+
+    // الصيغة الجديدة: جدولان مستقلان للعلمي والأدبي
+    if ((ws.sci && typeof ws.sci === 'object') || (ws.lit && typeof ws.lit === 'object')) {
+        ["0", "1", "2", "3", "4"].forEach(dk => {
+            if (ws.sci && Array.isArray(ws.sci[dk])) {
+                base.sci[dk] = Array.from({ length: 6 }, (_, p) => {
+                    const s = ws.sci[dk][p];
+                    return (s && typeof s === 'object')
+                        ? { subject: s.subject || "فراغ", teacher: s.subject === "فراغ" ? "" : (s.teacher || "") }
+                        : { subject: "فراغ", teacher: "" };
+                });
+            }
+            if (ws.lit && Array.isArray(ws.lit[dk])) {
+                base.lit[dk] = Array.from({ length: 6 }, (_, p) => {
+                    const s = ws.lit[dk][p];
+                    return (s && typeof s === 'object')
+                        ? { subject: s.subject || "فراغ", teacher: s.subject === "فراغ" ? "" : (s.teacher || "") }
+                        : { subject: "فراغ", teacher: "" };
+                });
+            }
+        });
+        return base;
+    }
+
+    // ترحيل تلقائي من الصيغة القديمة (days) بدون فقدان أي حصة
     if (ws.days && typeof ws.days === 'object') {
         ["0", "1", "2", "3", "4"].forEach(dk => {
             if (Array.isArray(ws.days[dk])) {
-                base.days[dk] = Array.from({ length: 6 }, (_, p) => {
+                for (let p = 0; p < 6; p++) {
                     const s = ws.days[dk][p];
-                    return (s && typeof s === 'object')
-                        ? { subject: s.subject || "فراغ", teacher: s.teacher || "", branch: s.branch || "علمي وأدبي" }
-                        : { subject: "فراغ", teacher: "", branch: "علمي وأدبي" };
-                });
+                    if (!s || typeof s !== 'object' || !s.subject || s.subject === "فراغ") continue;
+                    const item = { subject: s.subject, teacher: s.teacher || "" };
+                    if (s.branch === "علمي") {
+                        base.sci[dk][p] = { ...item };
+                    } else if (s.branch === "أدبي") {
+                        base.lit[dk][p] = { ...item };
+                    } else {
+                        base.sci[dk][p] = { ...item };
+                        base.lit[dk][p] = { ...item };
+                    }
+                }
             }
         });
     }
@@ -380,7 +467,7 @@ function savePublicCacheLocal() {
 }
 
 // =========================================================================
-// 5. طبقة الاتصال الآمن بالسيرفر (doGet / doPost بالأوامر الذرية)
+// 6. طبقة الاتصال الآمن بالسيرفر
 // =========================================================================
 function getActiveCloudUrl() {
     const saved = localStorage.getItem('g10_admin_cloud_url');
@@ -396,9 +483,9 @@ function updateSyncBadge(text, classes) {
 
 async function apiPost(action, payload = {}, silentBadge = false) {
     const url = getActiveCloudUrl();
-    if (!url) return { ok: false, error: "رابط السحابة غير محدد." };
+    if (!url) return { ok: false, error: "رابط المنصة غير محدد." };
 
-    if (!silentBadge) updateSyncBadge("⬆️ جارٍ التنفيذ الآمن...", "bg-sky-500/20 text-sky-300");
+    if (!silentBadge) updateSyncBadge("⬆️ جارٍ الحفظ...", "bg-sky-500/20 text-sky-300");
     try {
         const res = await fetch(url, {
             method: 'POST',
@@ -412,18 +499,18 @@ async function apiPost(action, payload = {}, silentBadge = false) {
         const data = await res.json();
         if (data && data.unauthorized) {
             updateSyncBadge("🔒 انتهت الجلسة", "bg-amber-500/20 text-amber-300");
-            alert(data.error || "⛔ انتهت جلستك أو تم فك قفل الجهاز. يرجى إعادة تسجيل الدخول.");
+            alert(data.error || "⛔ انتهت جلستك، يرجى إعادة تسجيل الدخول.");
             logoutUser(true);
             return data;
         }
         if (!silentBadge) {
-            updateSyncBadge(data && data.ok ? "🟢 متصل ومؤمّن (سيرفر)" : "⚠️ تعذر التنفيذ",
+            updateSyncBadge(data && data.ok ? "🟢 متصل" : "⚠️ تعذر الحفظ",
                 data && data.ok ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300");
         }
-        return data || { ok: false, error: "رد غير صالح من السيرفر." };
+        return data || { ok: false, error: "تعذر إتمام الطلب، حاول مجدداً." };
     } catch (e) {
-        if (!silentBadge) updateSyncBadge("🔴 تعذر الاتصال بالسيرفر", "bg-rose-500/20 text-rose-300");
-        return { ok: false, error: "تعذر الاتصال بالسيرفر، تأكد من اتصال الإنترنت وحاول مجدداً." };
+        if (!silentBadge) updateSyncBadge("🔴 غير متصل", "bg-rose-500/20 text-rose-300");
+        return { ok: false, error: "تعذر الاتصال، تأكد من الإنترنت وحاول مجدداً." };
     }
 }
 
@@ -433,7 +520,7 @@ async function fetchFromCloud(showAlert = false, silent = false, skipSessionVeri
     if (!url) return false;
 
     isSyncingNow = true;
-    if (!silent) updateSyncBadge("⏳ جارٍ المزامنة الآمنة...", "bg-sky-500/20 text-sky-300");
+    if (!silent) updateSyncBadge("⏳ جارٍ التحديث...", "bg-sky-500/20 text-sky-300");
 
     try {
         const qs = new URLSearchParams();
@@ -449,8 +536,12 @@ async function fetchFromCloud(showAlert = false, silent = false, skipSessionVeri
         const data = await res.json();
 
         if (!data || !data.ok) {
-            updateSyncBadge("⚠️ السحابة قيد التهيئة", "bg-amber-500/20 text-amber-300");
+            updateSyncBadge("⚠️ بانتظار البيانات", "bg-amber-500/20 text-amber-300");
             return false;
+        }
+
+        if (data.appVersion) {
+            checkAutoUpdate(data.appVersion);
         }
 
         if (Array.isArray(data.lessons)) lessons = data.lessons;
@@ -472,11 +563,10 @@ async function fetchFromCloud(showAlert = false, silent = false, skipSessionVeri
             adminDevicePrefix = data.adminDevicePrefix || "";
         }
 
-        // التحقق من جلسة الموظفين القادمة من السيرفر
         if (staffAuthToken && data.staffSession) {
             if (!data.staffSession.valid) {
                 if (!skipSessionVerify && !isStaffLoggingIn) {
-                    alert("🔄 انتهت صلاحية الجلسة أو تم فك قفل الجهاز من قِبل المدير، يرجى إعادة تسجيل الدخول.");
+                    alert("🔄 انتهت الجلسة، يرجى إعادة تسجيل الدخول.");
                     logoutUser(true);
                 }
             } else {
@@ -484,10 +574,10 @@ async function fetchFromCloud(showAlert = false, silent = false, skipSessionVeri
                 currentTeacherName = data.staffSession.name || "";
                 currentTeacherSubject = data.staffSession.subject || "";
                 currentHostCode = data.staffSession.hostCode || "";
+                updateStudentBarUI();
             }
         }
 
-        // التحقق من جلسة الطالب القادمة من السيرفر
         if (currentRole === "student" && !skipSessionVerify && !isStaffLoggingIn) {
             if (!currentStudentProfile) {
                 openStudentRegModal(false, false);
@@ -512,13 +602,13 @@ async function fetchFromCloud(showAlert = false, silent = false, skipSessionVeri
         if (!isScheduleEditorDirty) renderAdminScheduleEditor();
         renderAdminDashboard();
         updateHeaderButtons();
-        updateSyncBadge("🟢 متصل ومؤمّن (سيرفر)", "bg-emerald-500/20 text-emerald-300");
+        updateSyncBadge("🟢 متصل", "bg-emerald-500/20 text-emerald-300");
 
-        if (showAlert) alert("✅ تم جلب أحدث البيانات والبرنامج وسجل الحضور من السيرفر بنجاح!");
+        if (showAlert) alert("✅ تم تحديث البيانات والبرنامج وسجل الحضور بنجاح.");
         return true;
     } catch (e) {
-        if (!silent) updateSyncBadge("🔴 تعذر الاتصال بالسحابة", "bg-rose-500/20 text-rose-300");
-        if (showAlert) alert("تأكد من الاتصال بالإنترنت ومن نشر Code.gs على (Anyone).");
+        if (!silent) updateSyncBadge("🔴 غير متصل", "bg-rose-500/20 text-rose-300");
+        if (showAlert) alert("⚠️ تعذر الاتصال، تأكد من الإنترنت وحاول مجدداً.");
         return false;
     } finally {
         isSyncingNow = false;
@@ -526,16 +616,15 @@ async function fetchFromCloud(showAlert = false, silent = false, skipSessionVeri
 }
 
 async function syncToCloud(showAlert = false) {
-    // في النظام الآمن، كل تعديل يُحفظ فورياً ومباشرة عبر apiPost
     const ok = await fetchFromCloud(false, false, false, true);
     if (showAlert) {
-        alert(ok ? "✅ في النظام الآمن الجديد تُحفظ كل التعديلات تلقائياً على السيرفر لحظة بلحظة، وتم تحديث العرض الآن." : "⚠️ تعذر الاتصال بالسيرفر حالياً.");
+        alert(ok ? "✅ كل التعديلات محفوظة تلقائياً وتم تحديث البيانات الآن." : "⚠️ تعذر الاتصال حالياً.");
     }
     return ok;
 }
 
 // =========================================================================
-// 6. مسودة تحضير الدرس وقفل المادة للأساتذة
+// 7. مسودة تحضير الدرس وقفل المادة للأساتذة
 // =========================================================================
 function getDraftStorageKey() {
     const ownerKey = currentRole === 'teacher'
@@ -632,14 +721,14 @@ function enforceTeacherSubjectLock() {
             prepSubSelect.value = allowedSubs.includes(prevVal) ? prevVal : (allowedSubs.includes(currentTeacherSubject) ? currentTeacherSubject : "اللغة العربية");
             prepSubSelect.disabled = false;
             prepSubSelect.className = "w-full border-2 border-amber-400 rounded-lg p-2.5 bg-amber-50 font-extrabold text-indigo-950";
-            if (lockText) lockText.innerHTML = `✨ حالة خاصة للآنسة آلاء سلمان موال: متاح لك <span class="text-amber-800 underline">اللغة العربية</span> و<span class="text-emerald-800 underline">التربية الدينية</span> فقط مع تأكيد النشر.`;
+            if (lockText) lockText.innerHTML = `✨ متاح لك النشر في <span class="text-amber-800 underline">اللغة العربية</span> و<span class="text-emerald-800 underline">التربية الدينية</span>.`;
         } else {
             const assignedSubject = currentTeacherSubject || (tObj && tObj.subject) || "الرياضيات";
             prepSubSelect.innerHTML = `<option value="${escapeHtml(assignedSubject)}">${escapeHtml(assignedSubject)}</option>`;
             prepSubSelect.value = assignedSubject;
             prepSubSelect.disabled = true;
             prepSubSelect.className = "w-full border-2 border-indigo-300 rounded-lg p-2.5 bg-indigo-50/80 font-extrabold text-indigo-950 cursor-not-allowed pointer-events-none";
-            if (lockText) lockText.innerHTML = `🔒 المادة مقفلة تلقائياً على السيرفر بتخصصك: <span class="bg-indigo-900 text-white px-2.5 py-0.5 rounded-md">${escapeHtml(assignedSubject)}</span>.`;
+            if (lockText) lockText.innerHTML = `🔒 المادة المثبّتة: <span class="bg-indigo-900 text-white px-2.5 py-0.5 rounded-md">${escapeHtml(assignedSubject)}</span>`;
         }
     } else if (currentRole === 'admin') {
         const prevVal = prepSubSelect.value;
@@ -647,7 +736,7 @@ function enforceTeacherSubjectLock() {
         if (prevVal && Array.from(prepSubSelect.options).some(o => o.value === prevVal)) prepSubSelect.value = prevVal;
         prepSubSelect.disabled = false;
         prepSubSelect.className = "w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50 font-bold";
-        if (lockText) lockText.innerHTML = `👑 صلاحية المدير العام: يمكنك اختيار أي مادة من المنهاج وسيُطلب تأكيد النشر قبل الحفظ.`;
+        if (lockText) lockText.innerHTML = `👑 يمكنك اختيار أي مادة من المنهاج.`;
     } else {
         prepSubSelect.disabled = false;
         prepSubSelect.className = "w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50";
@@ -655,7 +744,7 @@ function enforceTeacherSubjectLock() {
 }
 
 // =========================================================================
-// 7. تهيئة الصفحة وتحديث واجهة الأدوار
+// 8. تهيئة الصفحة وتحديث واجهة الأدوار (نظيفة بدون تكرار)
 // =========================================================================
 function applyRoleUI() {
     const roleBadge = document.getElementById('role-badge');
@@ -663,21 +752,21 @@ function applyRoleUI() {
 
     if (currentRole === 'teacher') {
         document.body.className = "bg-slate-100 text-slate-800 min-h-screen flex flex-col role-teacher";
-        roleBadge.innerText = `وضع الأستاذ: ${currentTeacherName} 👨‍🏫`;
+        roleBadge.innerText = "أستاذ 👨‍🏫";
         roleBadge.className = "bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs px-2.5 py-0.5 rounded-full font-bold";
-        if (prepLabel) prepLabel.innerText = `الأستاذ المحضّر: ${currentTeacherName}`;
+        if (prepLabel) prepLabel.innerText = `الأستاذ: ${currentTeacherName}`;
     } else if (currentRole === 'broadcaster') {
         document.body.className = "bg-slate-100 text-slate-800 min-h-screen flex flex-col role-broadcaster";
-        roleBadge.innerText = `💻 ${currentTeacherName} (${currentHostCode})`;
+        roleBadge.innerText = "جهاز البث 💻";
         roleBadge.className = "bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 text-xs px-2.5 py-0.5 rounded-full font-bold";
     } else if (currentRole === 'admin') {
         document.body.className = "bg-slate-100 text-slate-800 min-h-screen flex flex-col role-admin";
-        roleBadge.innerText = "وضع المدير العام 👑";
+        roleBadge.innerText = "المدير العام 👑";
         roleBadge.className = "bg-rose-500/20 text-rose-300 border border-rose-400/30 text-xs px-2.5 py-0.5 rounded-full font-bold";
-        if (prepLabel) prepLabel.innerText = "إشراف المدير العام";
+        if (prepLabel) prepLabel.innerText = "إشراف الإدارة";
     } else {
         document.body.className = "bg-slate-100 text-slate-800 min-h-screen flex flex-col";
-        roleBadge.innerText = "وضع الطالب 👨‍🎓";
+        roleBadge.innerText = "طالب 👨‍🎓";
         roleBadge.className = "bg-sky-500/20 text-sky-300 border border-sky-400/30 text-xs px-2.5 py-0.5 rounded-full font-bold";
     }
 
@@ -694,8 +783,32 @@ function detectInAppBrowserTip() {
     if (warnEl) warnEl.classList.toggle('hidden', !isInApp);
 }
 
+function initStaticUiCleanup() {
+    const lockBadge = document.getElementById('device-lock-badge');
+    if (lockBadge) lockBadge.innerText = "جلسة نشطة";
+
+    const staffBtn = document.getElementById('staff-login-submit-btn');
+    if (staffBtn) staffBtn.innerText = "تسجيل الدخول";
+
+    // حماية حقول روابط Meet وDrive من الكتابة فوقها أثناء لصق المدير
+    ['daily-meet-sci', 'daily-meet-lit', 'general-drive-input', 'homework-drive-input'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', () => dirtyLinkInputs.add(id));
+    });
+
+    // عند تغيير اليوم في محرر المدير نسمح بإعادة رسم المحرر لليوم الجديد
+    const daySel = document.getElementById('admin-edit-day-select');
+    if (daySel) {
+        daySel.addEventListener('change', () => {
+            isScheduleEditorDirty = false;
+            renderAdminScheduleEditor();
+        });
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     setupAppIconsAndPWA();
+    initStaticUiCleanup();
     document.getElementById('prep-date').value = getTodayISO(0);
     document.getElementById('att-date-picker').value = getLastSchoolDayISO();
     document.getElementById('cloud-url').value = getActiveCloudUrl();
@@ -728,13 +841,20 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // =========================================================================
-// 8. القاعة المباشرة وروابط Google Drive
+// 9. القاعة المباشرة وروابط Google Drive (محمية أثناء التعديل)
 // =========================================================================
+function setInputIfSafe(id, value) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (document.activeElement === el || dirtyLinkInputs.has(id)) return;
+    el.value = value || "";
+}
+
 function updateDailyMeetInputsUI() {
-    document.getElementById('daily-meet-sci').value = dailyMeetLinks.sci || "";
-    document.getElementById('daily-meet-lit').value = dailyMeetLinks.lit || "";
-    document.getElementById('general-drive-input').value = dailyMeetLinks.generalDrive || "";
-    document.getElementById('homework-drive-input').value = dailyMeetLinks.homeworkDrive || "";
+    setInputIfSafe('daily-meet-sci', dailyMeetLinks.sci);
+    setInputIfSafe('daily-meet-lit', dailyMeetLinks.lit);
+    setInputIfSafe('general-drive-input', dailyMeetLinks.generalDrive);
+    setInputIfSafe('homework-drive-input', dailyMeetLinks.homeworkDrive);
 
     const hwBtn = document.getElementById('homework-drive-btn');
     if (sanitizeUrl(dailyMeetLinks.homeworkDrive)) {
@@ -757,6 +877,7 @@ async function openGeneralDriveFolder() {
                     homeworkDrive: sanitizeUrl(dailyMeetLinks.homeworkDrive)
                 });
                 if (res.ok) {
+                    dirtyLinkInputs.delete('general-drive-input');
                     await fetchFromCloud(false, true, false, true);
                     window.open(sanitizeUrl(inputUrl), '_blank', 'noopener,noreferrer');
                 } else {
@@ -785,8 +906,10 @@ async function saveGeneralDriveLinks() {
 
     const res = await apiPost("update_drive_links", { generalDrive, homeworkDrive });
     if (!res.ok) return alert(res.error || "تعذر حفظ الروابط.");
+    dirtyLinkInputs.delete('general-drive-input');
+    dirtyLinkInputs.delete('homework-drive-input');
     await fetchFromCloud(false, true, false, true);
-    alert("✅ تم حفظ وتعميم روابط مجلد الـ Drive العام للمواد والوظائف لجميع الطلاب!");
+    alert("✅ تم حفظ وتعميم روابط مجلد الـ Drive العام بنجاح!");
 }
 
 async function saveDailyMeetLinks() {
@@ -798,6 +921,8 @@ async function saveDailyMeetLinks() {
 
     const res = await apiPost("update_daily_meet", { sci, lit });
     if (!res.ok) return alert(res.error || "تعذر حفظ الرابط.");
+    dirtyLinkInputs.delete('daily-meet-sci');
+    dirtyLinkInputs.delete('daily-meet-lit');
     await fetchFromCloud(false, true, false, true);
     alert("✅ تم تثبيت رابط القاعة المباشرة لليوم الدراسي!");
 }
@@ -815,7 +940,6 @@ async function joinDailyLiveRoom(branchType) {
     if (!targetUrl) return alert("لم يتم تفعيل رابط القاعة المباشرة لهذا اليوم بعد!");
 
     if (currentRole === 'student' && currentStudentProfile) {
-        // فتح القاعة مباشرة ثم تسجيل الحضور ذرياً على السيرفر
         const res = await apiPost("student_mark_attendance", {
             code: currentStudentProfile.code,
             sessionId: MY_SESSION_ID,
@@ -841,7 +965,7 @@ function shareDailyRoomWhatsApp() {
 }
 
 // =========================================================================
-// 9. دخول الطلاب ولابتوبات البث (H) عبر السيرفر
+// 10. دخول الطلاب ولابتوبات البث (H)
 // =========================================================================
 function updateStudentPreviewByCode(cleanCode) {
     const namePreview = document.getElementById('reg-official-name-preview');
@@ -862,7 +986,7 @@ function updateStudentPreviewByCode(cleanCode) {
         return;
     }
 
-    namePreview.innerText = "⏳ جارٍ التحقق من الرمز...";
+    namePreview.innerText = "⏳ جارٍ التحقق...";
     branchPreview.innerText = "-";
 
     lookupDebounceTimer = setTimeout(async () => {
@@ -964,7 +1088,7 @@ async function saveStudentFirstTime(event) {
 
         isStaffLoggingIn = true;
         btn.disabled = true;
-        btn.innerText = "⏳ جارٍ التحقق الآمن عبر السيرفر...";
+        btn.innerText = "⏳ جارٍ تسجيل الدخول...";
 
         const res = await apiPost("staff_login", {
             mode: "broadcaster",
@@ -974,7 +1098,7 @@ async function saveStudentFirstTime(event) {
         });
 
         btn.disabled = false;
-        btn.innerText = "✅ تسجيل الدخول وتفعيل الجلسة";
+        btn.innerText = "✅ تسجيل الدخول";
 
         if (!res.ok) {
             isStaffLoggingIn = false;
@@ -1000,13 +1124,13 @@ async function saveStudentFirstTime(event) {
         return;
     }
 
-    // 2) دخول الطالب عبر السيرفر (ذرياً داخل LockService)
+    // 2) دخول الطالب
     if (!/^A\d+$/.test(code)) {
         return alert("⚠️ يرجى إدخال رمز طالب صحيح يبدأ بحرف A وبجانبه رقم (مثال: A101)");
     }
 
     btn.disabled = true;
-    btn.innerText = "⏳ جارٍ التحقق وتثبيت الجلسة على السيرفر...";
+    btn.innerText = "⏳ جارٍ تسجيل الدخول...";
 
     const res = await apiPost("student_login", {
         code: code,
@@ -1015,7 +1139,7 @@ async function saveStudentFirstTime(event) {
     });
 
     btn.disabled = false;
-    btn.innerText = "✅ تسجيل الدخول وتفعيل الجلسة";
+    btn.innerText = "✅ تسجيل الدخول";
 
     if (!res.ok) {
         secAlert.innerText = res.error || "⛔ تعذر تسجيل الدخول، يرجى التحقق من الرمز أو الاتصال.";
@@ -1033,34 +1157,50 @@ async function saveStudentFirstTime(event) {
     closeStudentRegModal();
 
     const extra = res.switchNotice ? `\n${res.switchNotice}` : "";
-    alert(`✅ أهلاً بك يا (${res.profile.name})! تم تفعيل جلستك بنجاح.${extra}`);
+    alert(`✅ أهلاً بك يا (${res.profile.name})!${extra}`);
     fetchFromCloud(false, true, false, true);
 }
 
 function updateStudentBarUI() {
     const bar = document.getElementById('student-info-bar');
     const lockBadge = document.getElementById('device-lock-badge');
+    if (lockBadge) lockBadge.innerText = "جلسة نشطة";
+
     if (currentRole === 'teacher') {
-        bar.innerHTML = `الأستاذ الحالي: <b class="text-amber-300">${escapeHtml(currentTeacherName)}</b>`;
-        lockBadge.classList.remove('hidden');
+        const subPart = currentTeacherSubject ? ` • <span class="text-indigo-200">${escapeHtml(currentTeacherSubject)}</span>` : '';
+        bar.innerHTML = `<b class="text-amber-300">${escapeHtml(currentTeacherName)}</b>${subPart}`;
+        bar.classList.remove('hidden');
+        if (lockBadge) lockBadge.classList.remove('hidden');
     } else if (currentRole === 'broadcaster') {
-        bar.innerHTML = `جهاز البث النشط: <b class="text-cyan-300">${escapeHtml(currentTeacherName)} (${escapeHtml(currentHostCode)})</b>`;
-        lockBadge.classList.remove('hidden');
+        bar.innerHTML = `<b class="text-cyan-300">${escapeHtml(currentTeacherName)}</b> • <span class="font-mono text-indigo-200">${escapeHtml(currentHostCode)}</span>`;
+        bar.classList.remove('hidden');
+        if (lockBadge) lockBadge.classList.remove('hidden');
     } else if (currentRole === 'admin') {
-        bar.innerHTML = `<b class="text-rose-300">إدارة المنصة الشاملة (المدير العام)</b>`;
-        lockBadge.classList.remove('hidden');
+        bar.innerText = "";
+        bar.classList.add('hidden');
+        if (lockBadge) lockBadge.classList.remove('hidden');
     } else if (currentStudentProfile) {
-        bar.innerHTML = `الطالب: <b class="text-white">${escapeHtml(currentStudentProfile.name)}</b> | الرمز: <b class="text-amber-300 font-mono">${escapeHtml(currentStudentProfile.code)}</b> | الفرع: <b class="text-emerald-300">${escapeHtml(currentStudentProfile.branch)}</b>`;
-        lockBadge.classList.remove('hidden');
+        bar.innerHTML = `<b class="text-white">${escapeHtml(currentStudentProfile.name)}</b> • <b class="text-amber-300 font-mono">${escapeHtml(currentStudentProfile.code)}</b> • <b class="text-emerald-300">${escapeHtml(currentStudentProfile.branch)}</b>`;
+        bar.classList.remove('hidden');
+        if (lockBadge) lockBadge.classList.remove('hidden');
     } else {
         bar.innerText = "الصف العاشر (علمي / أدبي) - المنهاج السوري";
-        lockBadge.classList.add('hidden');
+        bar.classList.remove('hidden');
+        if (lockBadge) lockBadge.classList.add('hidden');
     }
 }
 
 // =========================================================================
-// 10. البرنامج التفاعلي الأسبوعي ومحرر المدير
+// 11. البرنامج التفاعلي الأسبوعي المستقل للعلمي والأدبي + محرر المدير
 // =========================================================================
+function isSameSlotData(a, b) {
+    if (!a || !b) return false;
+    const aFree = !a.subject || a.subject === "فراغ";
+    const bFree = !b.subject || b.subject === "فراغ";
+    if (aFree || bFree) return false;
+    return a.subject === b.subject && normalizeArabicName(a.teacher) === normalizeArabicName(b.teacher);
+}
+
 function renderWeeklySchedule() {
     const branchFilterEl = document.getElementById('schedule-branch-filter');
     if (!branchFilterEl) return;
@@ -1086,14 +1226,18 @@ function renderWeeklySchedule() {
     }).join('');
 
     const cardsWrap = document.getElementById('schedule-selected-day-cards');
-    const daySlots = weeklySchedule.days[String(selectedScheduleDay)] || createEmptyDaySlots();
+    const dk = String(selectedScheduleDay);
+    const sciDay = weeklySchedule.sci[dk] || createEmptyBranchSlots();
+    const litDay = weeklySchedule.lit[dk] || createEmptyBranchSlots();
 
-    function buildSlotCard(pIdx) {
-        const slot = daySlots[pIdx] || { subject: "فراغ", teacher: "", branch: "علمي وأدبي" };
-        const isFree = !slot.subject || slot.subject === "فراغ";
-        const branchMatch = (branchFilter === "الكل") || isFree || slot.branch === "علمي وأدبي" || slot.branch === branchFilter;
-        const teacherMatch = (!filterOnlyMyClasses) || (currentRole !== 'teacher') || (normalizeArabicName(slot.teacher) === normalizeArabicName(currentTeacherName));
-        if (!branchMatch || !teacherMatch) return '';
+    const matchesTeacher = (slot) => {
+        if (!filterOnlyMyClasses || currentRole !== 'teacher') return true;
+        return normalizeArabicName(slot.teacher) === normalizeArabicName(currentTeacherName);
+    };
+
+    function buildSingleBranchCard(pIdx, slot, branchKey, branchLabel) {
+        const isFree = !slot || !slot.subject || slot.subject === "فراغ";
+        if (filterOnlyMyClasses && currentRole === 'teacher' && (isFree || !matchesTeacher(slot))) return '';
 
         if (isFree) {
             return `<div class="p-4 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 flex flex-col justify-between">
@@ -1105,13 +1249,13 @@ function renderWeeklySchedule() {
             </div>`;
         }
 
-        const bBadge = slot.branch === "أدبي"
+        const bBadge = branchLabel === "أدبي"
             ? `<span class="bg-amber-100 text-amber-800 text-[11px] px-2 py-0.5 rounded font-bold">أدبي</span>`
-            : (slot.branch === "علمي وأدبي"
-                ? `<span class="bg-purple-100 text-purple-800 text-[11px] px-2 py-0.5 rounded font-bold">مشترك</span>`
+            : (branchLabel === "مشترك"
+                ? `<span class="bg-purple-100 text-purple-800 text-[11px] px-2 py-0.5 rounded font-bold">مشترك (علمي وأدبي)</span>`
                 : `<span class="bg-sky-100 text-sky-800 text-[11px] px-2 py-0.5 rounded font-bold">علمي</span>`);
 
-        return `<div onclick="jumpToSubjectFromSlot(${selectedScheduleDay}, ${pIdx})" class="cursor-pointer p-4 rounded-xl border border-indigo-200 bg-gradient-to-br from-white to-indigo-50/60 hover:border-indigo-500 hover:shadow-md transition flex flex-col justify-between">
+        return `<div onclick="jumpToSubjectFromSlot(${selectedScheduleDay}, ${pIdx}, '${branchKey}')" class="cursor-pointer p-4 rounded-xl border border-indigo-200 bg-gradient-to-br from-white to-indigo-50/60 hover:border-indigo-500 hover:shadow-md transition flex flex-col justify-between">
             <div class="flex justify-between items-center text-xs mb-2">
                 <span class="font-extrabold text-indigo-700">الحصة ${pIdx + 1}</span>
                 <span dir="ltr" class="font-mono bg-indigo-100 text-indigo-900 px-2 py-0.5 rounded font-bold">${escapeHtml(times[pIdx] || '')}</span>
@@ -1124,6 +1268,58 @@ function renderWeeklySchedule() {
                 ${bBadge}
                 <span class="text-indigo-700 font-bold">عرض دروس المادة ←</span>
             </div>
+        </div>`;
+    }
+
+    function buildSlotCard(pIdx) {
+        const sSci = sciDay[pIdx] || { subject: "فراغ", teacher: "" };
+        const sLit = litDay[pIdx] || { subject: "فراغ", teacher: "" };
+
+        if (branchFilter === "علمي") return buildSingleBranchCard(pIdx, sSci, 'sci', 'علمي');
+        if (branchFilter === "أدبي") return buildSingleBranchCard(pIdx, sLit, 'lit', 'أدبي');
+
+        // عرض كل الفروع معاً (شعبة العلمي + شعبة الأدبي في نفس التوقيت)
+        const sciFree = !sSci.subject || sSci.subject === "فراغ";
+        const litFree = !sLit.subject || sLit.subject === "فراغ";
+
+        if (sciFree && litFree) {
+            return filterOnlyMyClasses && currentRole === 'teacher' ? '' : buildSingleBranchCard(pIdx, sSci, 'sci', 'علمي');
+        }
+        if (isSameSlotData(sSci, sLit)) {
+            return buildSingleBranchCard(pIdx, sSci, 'sci', 'مشترك');
+        }
+
+        const showSci = !sciFree && matchesTeacher(sSci);
+        const showLit = !litFree && matchesTeacher(sLit);
+        if (filterOnlyMyClasses && currentRole === 'teacher' && !showSci && !showLit) return '';
+
+        const sciBlock = sciFree
+            ? `<div class="p-2.5 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-400 flex items-center justify-between"><span class="bg-sky-50 text-sky-700 px-1.5 py-0.5 rounded font-bold text-[10px]">علمي</span><span>فراغ</span></div>`
+            : `<div onclick="jumpToSubjectFromSlot(${selectedScheduleDay}, ${pIdx}, 'sci')" class="cursor-pointer p-2.5 rounded-lg bg-sky-50/70 hover:bg-sky-100/80 border border-sky-200 transition">
+                <div class="flex items-center justify-between gap-1">
+                    <span class="font-extrabold text-indigo-950 text-sm">${escapeHtml(sSci.subject)}</span>
+                    <span class="bg-sky-100 text-sky-800 text-[10px] px-1.5 py-0.5 rounded font-bold">🔬 علمي</span>
+                </div>
+                <div class="text-[11px] text-slate-600 mt-0.5">👨‍🏫 ${escapeHtml(sSci.teacher || 'أستاذ المادة')}</div>
+            </div>`;
+
+        const litBlock = litFree
+            ? `<div class="p-2.5 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-400 flex items-center justify-between"><span class="bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded font-bold text-[10px]">أدبي</span><span>فراغ</span></div>`
+            : `<div onclick="jumpToSubjectFromSlot(${selectedScheduleDay}, ${pIdx}, 'lit')" class="cursor-pointer p-2.5 rounded-lg bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200 transition">
+                <div class="flex items-center justify-between gap-1">
+                    <span class="font-extrabold text-indigo-950 text-sm">${escapeHtml(sLit.subject)}</span>
+                    <span class="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-bold">📖 أدبي</span>
+                </div>
+                <div class="text-[11px] text-slate-600 mt-0.5">👨‍🏫 ${escapeHtml(sLit.teacher || 'أستاذ المادة')}</div>
+            </div>`;
+
+        return `<div class="p-3.5 rounded-xl border border-indigo-200 bg-white shadow-sm flex flex-col gap-2">
+            <div class="flex justify-between items-center text-xs pb-1.5 border-b border-slate-100">
+                <span class="font-extrabold text-indigo-700">الحصة ${pIdx + 1}</span>
+                <span dir="ltr" class="font-mono bg-indigo-100 text-indigo-900 px-2 py-0.5 rounded font-bold">${escapeHtml(times[pIdx] || '')}</span>
+            </div>
+            ${(!filterOnlyMyClasses || currentRole !== 'teacher' || showSci) ? sciBlock : ''}
+            ${(!filterOnlyMyClasses || currentRole !== 'teacher' || showLit) ? litBlock : ''}
         </div>`;
     }
 
@@ -1149,6 +1345,7 @@ function renderWeeklySchedule() {
         `;
     }
 
+    // الجدول الأسبوعي الكامل
     const thead = document.getElementById('schedule-full-thead');
     const tbody = document.getElementById('schedule-full-tbody');
 
@@ -1166,18 +1363,40 @@ function renderWeeklySchedule() {
 
     tbody.innerHTML = WEEK_DAYS.map((dayName, dIdx) => {
         const isToday = (dIdx === jsDayNow);
-        const slots = weeklySchedule.days[String(dIdx)] || createEmptyDaySlots();
+        const sArr = weeklySchedule.sci[String(dIdx)] || createEmptyBranchSlots();
+        const lArr = weeklySchedule.lit[String(dIdx)] || createEmptyBranchSlots();
+
         const buildCell = (p) => {
-            const s = slots[p] || { subject: "فراغ", teacher: "", branch: "علمي وأدبي" };
-            const isFree = !s.subject || s.subject === "فراغ";
-            const matchesBranch = (branchFilter === "الكل") || isFree || s.branch === "علمي وأدبي" || s.branch === branchFilter;
-            if (isFree || !matchesBranch) return `<td class="p-2 text-slate-400 bg-slate-50/70 border-r border-slate-100">${isFree ? 'فراغ' : '—'}</td>`;
-            return `<td onclick="jumpToSubjectFromSlot(${dIdx}, ${p})" class="p-2 border-r border-slate-100 cursor-pointer hover:bg-indigo-100/70 transition">
-                <div class="font-extrabold text-indigo-950">${escapeHtml(s.subject)}</div>
-                <div class="text-[10px] text-slate-500">${escapeHtml(s.teacher || '')}</div>
-                <div class="text-[9px] font-bold ${s.branch === 'أدبي' ? 'text-amber-700' : 'text-sky-700'}">${escapeHtml(s.branch)}</div>
+            const sSci = sArr[p] || { subject: "فراغ", teacher: "" };
+            const sLit = lArr[p] || { subject: "فراغ", teacher: "" };
+
+            if (branchFilter === "علمي" || branchFilter === "أدبي") {
+                const bk = branchFilter === "أدبي" ? 'lit' : 'sci';
+                const s = bk === 'lit' ? sLit : sSci;
+                const isFree = !s.subject || s.subject === "فراغ";
+                if (isFree) return `<td class="p-2 text-slate-400 bg-slate-50/70 border-r border-slate-100">فراغ</td>`;
+                return `<td onclick="jumpToSubjectFromSlot(${dIdx}, ${p}, '${bk}')" class="p-2 border-r border-slate-100 cursor-pointer hover:bg-indigo-100/70 transition">
+                    <div class="font-extrabold text-indigo-950">${escapeHtml(s.subject)}</div>
+                    <div class="text-[10px] text-slate-500">${escapeHtml(s.teacher || '')}</div>
+                </td>`;
+            }
+
+            const sciFree = !sSci.subject || sSci.subject === "فراغ";
+            const litFree = !sLit.subject || sLit.subject === "فراغ";
+            if (sciFree && litFree) return `<td class="p-2 text-slate-400 bg-slate-50/70 border-r border-slate-100">فراغ</td>`;
+            if (isSameSlotData(sSci, sLit)) {
+                return `<td onclick="jumpToSubjectFromSlot(${dIdx}, ${p}, 'sci')" class="p-2 border-r border-slate-100 cursor-pointer hover:bg-indigo-100/70 transition">
+                    <div class="font-extrabold text-indigo-950">${escapeHtml(sSci.subject)}</div>
+                    <div class="text-[10px] text-slate-500">${escapeHtml(sSci.teacher || '')}</div>
+                    <div class="text-[9px] font-bold text-purple-700">مشترك</div>
+                </td>`;
+            }
+            return `<td class="p-1.5 border-r border-slate-100 align-top space-y-1">
+                ${!sciFree ? `<div onclick="jumpToSubjectFromSlot(${dIdx}, ${p}, 'sci')" class="cursor-pointer bg-sky-50 hover:bg-sky-100 rounded p-1"><div class="text-[9px] font-bold text-sky-700">علمي</div><div class="font-extrabold text-indigo-950 text-[11px]">${escapeHtml(sSci.subject)}</div></div>` : ''}
+                ${!litFree ? `<div onclick="jumpToSubjectFromSlot(${dIdx}, ${p}, 'lit')" class="cursor-pointer bg-amber-50 hover:bg-amber-100 rounded p-1"><div class="text-[9px] font-bold text-amber-700">أدبي</div><div class="font-extrabold text-indigo-950 text-[11px]">${escapeHtml(sLit.subject)}</div></div>` : ''}
             </td>`;
         };
+
         return `<tr class="${isToday ? 'bg-emerald-50/70' : 'hover:bg-slate-50'}">
             <td class="p-2.5 text-right font-extrabold text-indigo-950 whitespace-nowrap">${escapeHtml(dayName)} ${isToday ? '🟢' : ''}</td>
             ${buildCell(0)}${buildCell(1)}
@@ -1196,21 +1415,42 @@ function renderTodayQuickStrip() {
     if (!strip) return;
     const isWeekend = (jsDayNow === 5 || jsDayNow === 6);
     const displayDayIdx = isWeekend ? 0 : jsDayNow;
-    const slots = weeklySchedule.days[String(displayDayIdx)] || createEmptyDaySlots();
+    const dk = String(displayDayIdx);
+    const sciDay = weeklySchedule.sci[dk] || createEmptyBranchSlots();
+    const litDay = weeklySchedule.lit[dk] || createEmptyBranchSlots();
     const times = weeklySchedule.periodTimes || defaultPeriodTimes;
-    const studentBranch = (currentRole === 'student' && currentStudentProfile) ? currentStudentProfile.branch : "الكل";
+    const studentBranch = (currentRole === 'student' && currentStudentProfile) ? (currentStudentProfile.branch || "علمي") : "الكل";
 
     let pills = '';
-    slots.forEach((s, idx) => {
+    for (let idx = 0; idx < 6; idx++) {
         if (idx === 2) pills += `<span class="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-1 rounded-lg text-[11px] font-bold">☕ استراحة 09:30</span>`;
         if (idx === 4) pills += `<span class="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-1 rounded-lg text-[11px] font-bold">☕ استراحة 11:15</span>`;
-        const isFree = !s.subject || s.subject === "فراغ";
-        if (!isFree && studentBranch !== "الكل" && s.branch !== "علمي وأدبي" && s.branch !== studentBranch) return;
         const startT = (times[idx] || '').split('-')[0].trim();
-        pills += isFree
-            ? `<span class="bg-slate-100 text-slate-400 border border-dashed border-slate-300 px-2.5 py-1 rounded-lg text-xs">ح${idx + 1}: فراغ</span>`
-            : `<button onclick="jumpToSubjectFromSlot(${displayDayIdx}, ${idx})" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border border-indigo-200 px-3 py-1 rounded-lg text-xs font-bold transition"><span class="text-indigo-600">ح${idx + 1}</span> (${escapeHtml(startT)}): ${escapeHtml(s.subject)}</button>`;
-    });
+
+        if (studentBranch === "علمي" || studentBranch === "أدبي") {
+            const bk = studentBranch === "أدبي" ? 'lit' : 'sci';
+            const s = bk === 'lit' ? litDay[idx] : sciDay[idx];
+            const isFree = !s || !s.subject || s.subject === "فراغ";
+            pills += isFree
+                ? `<span class="bg-slate-100 text-slate-400 border border-dashed border-slate-300 px-2.5 py-1 rounded-lg text-xs">ح${idx + 1}: فراغ</span>`
+                : `<button onclick="jumpToSubjectFromSlot(${displayDayIdx}, ${idx}, '${bk}')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border border-indigo-200 px-3 py-1 rounded-lg text-xs font-bold transition"><span class="text-indigo-600">ح${idx + 1}</span> (${escapeHtml(startT)}): ${escapeHtml(s.subject)}</button>`;
+        } else {
+            const sSci = sciDay[idx] || { subject: "فراغ", teacher: "" };
+            const sLit = litDay[idx] || { subject: "فراغ", teacher: "" };
+            const sciFree = !sSci.subject || sSci.subject === "فراغ";
+            const litFree = !sLit.subject || sLit.subject === "فراغ";
+            if (sciFree && litFree) {
+                pills += `<span class="bg-slate-100 text-slate-400 border border-dashed border-slate-300 px-2.5 py-1 rounded-lg text-xs">ح${idx + 1}: فراغ</span>`;
+            } else if (isSameSlotData(sSci, sLit)) {
+                pills += `<button onclick="jumpToSubjectFromSlot(${displayDayIdx}, ${idx}, 'sci')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border border-indigo-200 px-3 py-1 rounded-lg text-xs font-bold transition"><span class="text-indigo-600">ح${idx + 1}</span> (${escapeHtml(startT)}): ${escapeHtml(sSci.subject)}</button>`;
+            } else {
+                const labelParts = [];
+                if (!sciFree) labelParts.push(`علمي: ${escapeHtml(sSci.subject)}`);
+                if (!litFree) labelParts.push(`أدبي: ${escapeHtml(sLit.subject)}`);
+                pills += `<button onclick="switchTab('schedule-tab', document.getElementById('nav-btn-schedule'))" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border border-indigo-200 px-3 py-1 rounded-lg text-xs font-bold transition"><span class="text-indigo-600">ح${idx + 1}</span> (${escapeHtml(startT)}): ${labelParts.join(' | ')}</button>`;
+            }
+        }
+    }
 
     strip.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -1235,12 +1475,23 @@ function toggleMyClassesFilter() {
     renderWeeklySchedule();
 }
 
-function jumpToSubjectFromSlot(dayIdx, periodIdx) {
-    const slots = weeklySchedule.days[String(dayIdx)];
+function jumpToSubjectFromSlot(dayIdx, periodIdx, branchKey = 'sci') {
+    const bk = branchKey === 'lit' ? 'lit' : 'sci';
+    const slots = weeklySchedule[bk] && weeklySchedule[bk][String(dayIdx)];
     if (slots && slots[periodIdx] && slots[periodIdx].subject && slots[periodIdx].subject !== "فراغ") {
         filterLessons(slots[periodIdx].subject);
         switchTab('subjects-tab', document.getElementById('nav-btn-subjects'));
     }
+}
+
+function copySciToLitSlot(p) {
+    const sciSub = document.getElementById(`ed-sci-sub-${p}`);
+    const sciTeacher = document.getElementById(`ed-sci-teacher-${p}`);
+    const litSub = document.getElementById(`ed-lit-sub-${p}`);
+    const litTeacher = document.getElementById(`ed-lit-teacher-${p}`);
+    if (sciSub && litSub) litSub.value = sciSub.value;
+    if (sciTeacher && litTeacher) litTeacher.value = sciTeacher.value;
+    isScheduleEditorDirty = true;
 }
 
 function renderAdminScheduleEditor() {
@@ -1249,7 +1500,8 @@ function renderAdminScheduleEditor() {
     if (!daySelect || !container) return;
 
     const dayKey = daySelect.value;
-    const slots = weeklySchedule.days[dayKey] || createEmptyDaySlots();
+    const sciSlots = weeklySchedule.sci[dayKey] || createEmptyBranchSlots();
+    const litSlots = weeklySchedule.lit[dayKey] || createEmptyBranchSlots();
     const times = weeklySchedule.periodTimes || defaultPeriodTimes;
 
     let subjectOpts = `<option value="فراغ">🌿 حصة فراغ</option>`;
@@ -1261,21 +1513,36 @@ function renderAdminScheduleEditor() {
     for (let p = 0; p < 6; p++) {
         if (p === 2) container.innerHTML += `<div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-1.5 text-xs font-extrabold text-center">☕ الاستراحة الأولى (${BREAK_1_TIME} — 15 دقيقة)</div>`;
         if (p === 4) container.innerHTML += `<div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-1.5 text-xs font-extrabold text-center">☕ الاستراحة الثانية (${BREAK_2_TIME} — 15 دقيقة)</div>`;
-        const slot = slots[p] || { subject: "فراغ", teacher: "", branch: "علمي وأدبي" };
+        const sSci = sciSlots[p] || { subject: "فراغ", teacher: "" };
+        const sLit = litSlots[p] || { subject: "فراغ", teacher: "" };
+
         container.innerHTML += `
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
-                <div class="md:col-span-2 font-extrabold text-indigo-950">الحصة ${p + 1}</div>
-                <div class="md:col-span-2"><input type="text" id="ed-time-${p}" dir="ltr" value="${escapeHtml(times[p] || defaultPeriodTimes[p])}" class="w-full border rounded-lg p-2 bg-white text-center font-mono font-bold"></div>
-                <div class="md:col-span-3"><select id="ed-sub-${p}" class="w-full border rounded-lg p-2 bg-white font-bold">${subjectOpts}</select></div>
-                <div class="md:col-span-3"><input type="text" id="ed-teacher-${p}" value="${escapeHtml(slot.teacher || '')}" placeholder="اسم الأستاذ (اتركه فارغاً للفراغ)" class="w-full border rounded-lg p-2 bg-white"></div>
-                <div class="md:col-span-2"><select id="ed-branch-${p}" class="w-full border rounded-lg p-2 bg-white font-bold"><option value="علمي">علمي</option><option value="أدبي">أدبي</option><option value="علمي وأدبي">علمي وأدبي</option></select></div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                    <div class="flex items-center gap-2">
+                        <span class="font-extrabold text-indigo-950 text-sm">الحصة ${p + 1}</span>
+                        <input type="text" id="ed-time-${p}" dir="ltr" value="${escapeHtml(times[p] || defaultPeriodTimes[p])}" oninput="isScheduleEditorDirty=true" class="w-32 border rounded-lg px-2 py-1 bg-white text-center font-mono font-bold">
+                    </div>
+                    <button type="button" onclick="copySciToLitSlot(${p})" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-900 px-2.5 py-1 rounded-lg font-bold transition">= نفس العلمي للأدبي</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center bg-sky-50/70 p-2 rounded-lg border border-sky-200">
+                    <div class="md:col-span-2 font-extrabold text-sky-900">🔬 شعبة العلمي</div>
+                    <div class="md:col-span-5"><select id="ed-sci-sub-${p}" onchange="isScheduleEditorDirty=true" class="w-full border rounded-lg p-2 bg-white font-bold">${subjectOpts}</select></div>
+                    <div class="md:col-span-5"><input type="text" id="ed-sci-teacher-${p}" value="${escapeHtml(sSci.teacher || '')}" oninput="isScheduleEditorDirty=true" placeholder="اسم أستاذ العلمي" class="w-full border rounded-lg p-2 bg-white"></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center bg-amber-50/70 p-2 rounded-lg border border-amber-200">
+                    <div class="md:col-span-2 font-extrabold text-amber-900">📖 شعبة الأدبي</div>
+                    <div class="md:col-span-5"><select id="ed-lit-sub-${p}" onchange="isScheduleEditorDirty=true" class="w-full border rounded-lg p-2 bg-white font-bold">${subjectOpts}</select></div>
+                    <div class="md:col-span-5"><input type="text" id="ed-lit-teacher-${p}" value="${escapeHtml(sLit.teacher || '')}" oninput="isScheduleEditorDirty=true" placeholder="اسم أستاذ الأدبي" class="w-full border rounded-lg p-2 bg-white"></div>
+                </div>
             </div>`;
     }
 
     for (let p = 0; p < 6; p++) {
-        const slot = slots[p] || { subject: "فراغ", teacher: "", branch: "علمي وأدبي" };
-        document.getElementById(`ed-sub-${p}`).value = slot.subject || "فراغ";
-        document.getElementById(`ed-branch-${p}`).value = slot.branch || "علمي وأدبي";
+        const sSci = sciSlots[p] || { subject: "فراغ", teacher: "" };
+        const sLit = litSlots[p] || { subject: "فراغ", teacher: "" };
+        document.getElementById(`ed-sci-sub-${p}`).value = sSci.subject || "فراغ";
+        document.getElementById(`ed-lit-sub-${p}`).value = sLit.subject || "فراغ";
     }
 }
 
@@ -1284,30 +1551,35 @@ async function saveAdminDaySchedule() {
     const btn = document.getElementById('save-schedule-btn');
     const dayKey = document.getElementById('admin-edit-day-select').value;
     const periodTimes = [];
-    const newSlots = [];
+    const sciSlots = [];
+    const litSlots = [];
 
     for (let p = 0; p < 6; p++) {
         periodTimes.push(document.getElementById(`ed-time-${p}`).value.trim() || defaultPeriodTimes[p]);
-        const sub = document.getElementById(`ed-sub-${p}`).value;
-        newSlots.push({
-            subject: sub,
-            teacher: sub === "فراغ" ? "" : document.getElementById(`ed-teacher-${p}`).value.trim(),
-            branch: document.getElementById(`ed-branch-${p}`).value
+        const sciSub = document.getElementById(`ed-sci-sub-${p}`).value;
+        const litSub = document.getElementById(`ed-lit-sub-${p}`).value;
+        sciSlots.push({
+            subject: sciSub,
+            teacher: sciSub === "فراغ" ? "" : document.getElementById(`ed-sci-teacher-${p}`).value.trim()
+        });
+        litSlots.push({
+            subject: litSub,
+            teacher: litSub === "فراغ" ? "" : document.getElementById(`ed-lit-teacher-${p}`).value.trim()
         });
     }
 
-    if (btn) { btn.disabled = true; btn.innerText = "⬆️ جارٍ الحفظ على السيرفر..."; }
-    const res = await apiPost("save_schedule_day", { dayKey, periodTimes, slots: newSlots });
+    if (btn) { btn.disabled = true; btn.innerText = "⬆️ جارٍ الحفظ..."; }
+    const res = await apiPost("save_schedule_day", { dayKey, periodTimes, sciSlots, litSlots });
     if (btn) { btn.disabled = false; btn.innerText = "💾 حفظ وتعميم برنامج هذا اليوم في السحابة"; }
 
     if (!res.ok) return alert(res.error || "تعذر حفظ البرنامج.");
     isScheduleEditorDirty = false;
     await fetchFromCloud(false, true, false, true);
-    alert(`✅ تم حفظ برنامج يوم (${WEEK_DAYS[Number(dayKey)]}) وتعميمه للطلاب والأساتذة بنجاح!`);
+    alert(`✅ تم حفظ برنامج يوم (${WEEK_DAYS[Number(dayKey)]}) للشعبتين (العلمي والأدبي) بنجاح!`);
 }
 
 // =========================================================================
-// 11. دخول الأساتذة والمدير والتنقل بين التبويبات
+// 12. دخول الأساتذة والمدير والتنقل بين التبويبات
 // =========================================================================
 async function openLoginModal(mode) {
     isStaffLoggingIn = true;
@@ -1316,26 +1588,28 @@ async function openLoginModal(mode) {
     const tFields = document.getElementById('teacher-login-fields');
     const aFields = document.getElementById('admin-login-fields');
     const title = document.getElementById('login-modal-title');
+    const submitBtn = document.getElementById('staff-login-submit-btn');
     document.getElementById('staff-security-alert').classList.add('hidden');
 
     document.getElementById('student-reg-modal').classList.add('hidden');
     document.getElementById('student-reg-modal').classList.remove('flex');
     tFields.classList.add('hidden');
     aFields.classList.add('hidden');
+    if (submitBtn) submitBtn.innerText = "تسجيل الدخول";
 
     modal.classList.remove('hidden');
     modal.classList.add('flex');
 
     if (mode === 'teacher') {
-        title.innerText = "👨‍🏫 دخول الأستاذ (تحقق آمن على السيرفر)";
+        title.innerText = "👨‍🏫 دخول الأستاذ";
         tFields.classList.remove('hidden');
         const select = document.getElementById('login-teacher-select');
-        select.innerHTML = '<option value="">⏳ جارٍ جلب أسماء الأساتذة...</option>';
+        select.innerHTML = '<option value="">⏳ جارٍ جلب قائمة الأساتذة...</option>';
         document.getElementById('login-teacher-pin').value = '';
         await fetchFromCloud(false, true, true, true);
         select.innerHTML = teachers.map((t, i) => `<option value="${i}">${escapeHtml(t.name)} (${escapeHtml(t.subject)})</option>`).join('');
     } else {
-        title.innerText = "👑 دخول المدير العام (تحقق آمن على السيرفر)";
+        title.innerText = "👑 دخول المدير العام";
         aFields.classList.remove('hidden');
         document.getElementById('login-admin-pin').value = '';
     }
@@ -1354,7 +1628,7 @@ function cancelStaffLogin() {
     document.getElementById('login-modal').classList.add('hidden');
     document.getElementById('login-modal').classList.remove('flex');
     if (currentRole === 'student' && !currentStudentProfile) {
-        openStudentRegModal(false, true, "⚠️ تنبيه: تم إلغاء الدخول. يرجى إدخال رمز الطالب المعتمد أولاً!");
+        openStudentRegModal(false, true, "⚠️ يرجى إدخال رمز الطالب المعتمد أولاً.");
     }
 }
 
@@ -1364,7 +1638,7 @@ async function confirmStaffLogin() {
     const staffAlert = document.getElementById('staff-security-alert');
     staffAlert.classList.add('hidden');
     btn.disabled = true;
-    btn.innerText = "⏳ جارٍ التحقق الآمن عبر السيرفر...";
+    btn.innerText = "⏳ جارٍ تسجيل الدخول...";
 
     let payload = { mode: loginMode, deviceId: THIS_DEVICE_ID };
     if (loginMode === 'teacher') {
@@ -1372,7 +1646,7 @@ async function confirmStaffLogin() {
         const t = teachers[idx];
         if (!t) {
             btn.disabled = false;
-            btn.innerText = "دخول وتحقق من بصمة الجهاز";
+            btn.innerText = "تسجيل الدخول";
             return alert("يرجى اختيار اسم الأستاذ.");
         }
         payload.teacherName = t.name;
@@ -1383,7 +1657,7 @@ async function confirmStaffLogin() {
 
     const res = await apiPost("staff_login", payload);
     btn.disabled = false;
-    btn.innerText = "دخول وتحقق من بصمة الجهاز";
+    btn.innerText = "تسجيل الدخول";
 
     if (!res.ok) {
         staffAlert.innerText = res.error || "❌ بيانات الدخول غير صحيحة!";
@@ -1430,6 +1704,7 @@ async function logoutUser(skipServerRevoke = false) {
     teacherLogs = [];
     filterOnlyMyClasses = false;
     isScheduleEditorDirty = false;
+    dirtyLinkInputs.clear();
     applyRoleUI();
     switchTab('subjects-tab', document.getElementById('nav-btn-subjects'));
     renderWeeklySchedule();
@@ -1477,7 +1752,7 @@ function switchTab(tabId, btnElement) {
 }
 
 // =========================================================================
-// 12. المواد والدروس ومشغّل الفيديو
+// 13. المواد والدروس ومشغّل الفيديو
 // =========================================================================
 function renderSubjects() {
     const grid = document.getElementById('subjects-grid');
@@ -1732,7 +2007,7 @@ function shareWhatsApp(index) {
 }
 
 // =========================================================================
-// 13. لوحة المدير العام (أوامر ذرية موثّقة)
+// 14. لوحة المدير العام
 // =========================================================================
 async function addSubjectByAdmin(e) {
     e.preventDefault();
@@ -1749,7 +2024,7 @@ async function addSubjectByAdmin(e) {
     if (!res.ok) return alert(res.error || "تعذر إضافة المادة.");
     e.target.reset();
     await fetchFromCloud(false, true, false, true);
-    alert(`✅ تم إضافة مادة (${name}) إلى المنهاج ومزامنتها بنجاح!`);
+    alert(`✅ تم إضافة مادة (${name}) إلى المنهاج بنجاح!`);
 }
 
 async function editSubjectDriveUrl(idx) {
@@ -1884,7 +2159,7 @@ async function updateAdminPin() {
     if (!res.ok) return alert(res.error || "تعذر التحديث.");
     document.getElementById('new-admin-pin').value = '';
     await fetchFromCloud(false, true, false, true);
-    alert("✅ تم تحديث رمز المدير العام على السيرفر بنجاح!");
+    alert("✅ تم تحديث كلمة مرور المدير العام بنجاح!");
 }
 
 async function clearTeacherLogs() {
@@ -1927,8 +2202,8 @@ function renderAdminDashboard() {
     const adminDevStatus = document.getElementById('admin-device-status');
     if (adminDevStatus) {
         adminDevStatus.innerText = adminHasDeviceLock
-            ? `🔒 مقفل على جهاز المدير المعتمد (${adminDevicePrefix}...)`
-            : `⏳ غير مقفل حالياً (سيُقفل تلقائياً عند أول دخول للمدير)`;
+            ? `🔒 مرتبط بجهاز المدير المعتمد (${adminDevicePrefix}...)`
+            : `⏳ غير مرتبط حالياً (يُربط تلقائياً عند أول دخول)`;
     }
 
     const subTbody = document.getElementById('admin-subjects-tbody');
@@ -1991,7 +2266,7 @@ function renderAdminDashboard() {
 }
 
 // =========================================================================
-// 14. سجل الحضور اليومي وتصدير Excel (استثناء الجمعة والسبت)
+// 15. سجل الحضور اليومي وتصدير Excel
 // =========================================================================
 function setAttDateOffset(offset) {
     document.getElementById('att-date-picker').value = getTodayISO(offset);
@@ -2032,9 +2307,9 @@ function renderStudents() {
         } else if (s.hasDevice) {
             const sw = s.deviceSwitchCount || 0;
             const swColor = sw >= 2 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800';
-            secHtml = `<div class="flex items-center justify-center gap-1"><span class="${swColor} text-[11px] px-2 py-0.5 rounded font-bold">🛡️ نشط (تبديلات: ${sw}/${MAX_DEVICE_SWITCHES})</span><button onclick="resetStudentDeviceLock(${i})" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-[10px] px-2 py-0.5 rounded font-bold transition">🔓 تصفير</button></div>`;
+            secHtml = `<div class="flex items-center justify-center gap-1"><span class="${swColor} text-[11px] px-2 py-0.5 rounded font-bold">نشط (تبديلات: ${sw}/${MAX_DEVICE_SWITCHES})</span><button onclick="resetStudentDeviceLock(${i})" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-[10px] px-2 py-0.5 rounded font-bold transition">🔓 تصفير</button></div>`;
         } else {
-            secHtml = `<span class="bg-slate-100 text-slate-500 text-[11px] px-2 py-0.5 rounded">⏳ مطالب بتسجيل الدخول</span>`;
+            secHtml = `<span class="bg-slate-100 text-slate-500 text-[11px] px-2 py-0.5 rounded">⏳ بانتظار الدخول</span>`;
         }
 
         return `<tr class="${rec.present ? 'bg-emerald-50/30' : ''}">
@@ -2102,7 +2377,7 @@ async function addStudentManual() {
     nameInput.value = '';
     codeInput.value = '';
     await fetchFromCloud(false, true, false, true);
-    alert(`✅ تم إضافة الطالب (${name} - ${code}) وتثبيته في السيرفر بنجاح!`);
+    alert(`✅ تم إضافة الطالب (${name} - ${code}) بنجاح!`);
 }
 
 async function removeStudent(i) {
@@ -2123,7 +2398,6 @@ function downloadCSV(csvText, filename) {
 
 function csvSafeCell(val) {
     const s = String(val || "").replace(/"/g, '""');
-    // حماية Excel من Formula Injection
     return /^[=+\-@]/.test(s) ? `"'${s}"` : `"${s}"`;
 }
 
@@ -2173,7 +2447,7 @@ function exportMonthlyAttendanceCSV() {
 }
 
 // =========================================================================
-// 15. سبر المعلومات المؤتمت
+// 16. سبر المعلومات المؤتمت
 // =========================================================================
 function renderQuizzes() {
     const container = document.getElementById('quiz-questions-container');
