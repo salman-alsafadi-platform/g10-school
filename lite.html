@@ -154,6 +154,17 @@
             background-color: #f8fafc; border: 1px solid #c7d2fe;
             border-radius: 12px; padding: 12px; cursor: pointer; height: 100%;
         }
+        .sched-card-split {
+            background-color: #ffffff; border: 1px solid #c7d2fe;
+            border-radius: 12px; padding: 12px; height: 100%;
+        }
+        .sched-sub-box {
+            border-radius: 8px; padding: 8px 10px; margin-top: 6px; cursor: pointer;
+        }
+        .sched-sub-sci { background-color: #f0f9ff; border: 1px solid #bae6fd; }
+        .sched-sub-lit { background-color: #fffbeb; border: 1px solid #fde68a; }
+        .sched-sub-free { background-color: #f8fafc; border: 1px dashed #cbd5e1; color: #94a3b8; cursor: default; font-size: 12px; }
+
         .sched-card-free {
             background-color: #f8fafc; border: 2px dashed #cbd5e1;
             border-radius: 12px; padding: 12px; text-align: center; color: #64748b; height: 100%;
@@ -277,6 +288,17 @@
             height: 0; background-color: #000000;
         }
         .video-ratio-wrap iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+
+        /* شريط التحديث المتاح */
+        .update-banner {
+            position: fixed; bottom: 14px; left: 12px; right: 12px;
+            max-width: 420px; margin: 0 auto; z-index: 950;
+            background-color: #1e1b4b; color: #ffffff;
+            border: 2px solid #f59e0b; border-radius: 12px;
+            padding: 10px 14px; display: flex; justify-content: space-between;
+            align-items: center; font-size: 12px; font-weight: 700;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
     </style>
 </head>
 <body>
@@ -289,14 +311,14 @@
                 <div>
                     <div class="brand-title">المنصة التعليمية - الصف العاشر</div>
                     <div class="badges-row">
-                        <span class="badge badge-student">وضع الطالب (النسخة الخفيفة)</span>
+                        <span class="badge badge-student">طالب (النسخة الخفيفة)</span>
                         <span id="sync-status" class="badge badge-sync-wait">⏳ جارٍ الاتصال...</span>
                     </div>
                     <div id="student-info-bar" class="student-bar">الصف العاشر (علمي / أدبي) - المنهاج السوري</div>
                 </div>
             </div>
             <div>
-                <button onclick="fetchFromCloud(true, false, false, true)" class="btn btn-sm btn-refresh">🔄 تحديث البيانات</button>
+                <button onclick="fetchFromCloud(true, false, false, true)" class="btn btn-sm btn-refresh">🔄 تحديث</button>
             </div>
         </div>
 
@@ -426,18 +448,18 @@
         </section>
     </main>
 
-    <!-- نافذة دخول الطالب (موثّقة عبر السيرفر) -->
+    <!-- نافذة دخول الطالب -->
     <div id="student-reg-modal" class="modal-overlay hidden">
         <div class="modal-box">
-            <div class="modal-title">👨‍🎓 تسجيل دخول الطالب المعتمد</div>
-            <div class="modal-sub">الدخول بالرمز المسلّم من الإدارة • جلسة واحدة نشطة وبصمة محصّنة</div>
+            <div class="modal-title">👨‍🎓 تسجيل دخول الطالب</div>
+            <div class="modal-sub">الدخول بالرمز المسلّم من الإدارة • جلسة واحدة نشطة</div>
             <div id="inapp-browser-warning" class="alert-warn hidden">💡 نصيحة: يفضّل فتح الرابط في متصفح Chrome أو Firefox (وليس داخل واتساب) لضمان ثبات جلستك.</div>
             <div id="reg-security-alert" class="alert-danger hidden"></div>
 
             <form onsubmit="saveStudentFirstTime(event)">
                 <label class="form-label" for="reg-student-code">رمز الطالب (يبدأ بحرف A، مثال: A101):</label>
                 <input type="text" id="reg-student-code" class="form-input" required placeholder="A101" dir="ltr" oninput="updateStudentPreviewByCode(this.value)">
-                <p style="font-size:11px; color:#64748b; margin-top:4px;">🛡️ يعمل الرمز على جلسة واحدة نشطة، ويُقفل تلقائياً عند تجاوز 3 تبديلات للأجهزة.</p>
+                <p style="font-size:11px; color:#64748b; margin-top:4px;">يعمل الرمز على جلسة واحدة نشطة (بحد أقصى 3 تبديلات للأجهزة).</p>
 
                 <div class="preview-box">
                     <div class="preview-row">
@@ -450,7 +472,7 @@
                     </div>
                 </div>
 
-                <button type="submit" id="reg-submit-btn" class="btn btn-indigo" style="width:100%; padding:12px;">✅ تسجيل الدخول وتفعيل الجلسة</button>
+                <button type="submit" id="reg-submit-btn" class="btn btn-indigo" style="width:100%; padding:12px;">✅ تسجيل الدخول</button>
             </form>
         </div>
     </div>
@@ -471,9 +493,10 @@
 
     <script>
         // =========================================================================
-        // النسخة الخفيفة الآمنة (lite.html - الإصدار v12)
-        // اتصال ذري مع Code.gs + حماية كاملة ضد XSS وتنظيف الذاكرة المحلية
+        // النسخة الخفيفة الآمنة (lite.html - الإصدار v13)
+        // فصل العلمي والأدبي في البرنامج + تحديث تلقائي آمن + واجهة نظيفة
         // =========================================================================
+        var APP_VERSION = "13";
         var DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbzoOp5PCZdUxl8shKoJm5oGak7bhc8wwmPr1gGItWw_UaBfZfVKNUCgtMlTX0OWJX1EYA/exec";
         var WEEK_DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
         var BREAK_1_TIME = "09:30 - 09:45";
@@ -484,7 +507,7 @@
             "11:30 - 12:15", "12:15 - 01:00"
         ];
 
-        // تنظيف أي بيانات حساسة قديمة كانت مخزنة في المتصفح من الإصدارات السابقة
+        // تنظيف أي بيانات حساسة قديمة كانت مخزنة في المتصفح
         var legacyKeys = ["g10_admin_pin", "g10_admin_device_id", "g10_teachers_v9", "g10_hosts_v10", "g10_students_v9", "g10_logs_v9"];
         for (var lk = 0; lk < legacyKeys.length; lk++) {
             try { localStorage.removeItem(legacyKeys[lk]); } catch (e) {}
@@ -497,7 +520,7 @@
         var selectedScheduleDay = (jsDayNow >= 0 && jsDayNow <= 4) ? jsDayNow : 0;
 
         // =========================================================================
-        // 1. أدوات الحماية (XSS + URL) والتطبيع
+        // 1. أدوات الحماية والتطبيع والتحديث التلقائي الآمن
         // =========================================================================
         function escapeHtml(text) {
             if (text === null || text === undefined) return "";
@@ -522,6 +545,65 @@
                 .replace(/[٠-٩]/g, function(d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); })
                 .replace(/[۰-۹]/g, function(d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d); })
                 .toUpperCase();
+        }
+
+        function normalizeArabicName(str) {
+            if (!str) return "";
+            return String(str).trim().replace(/\s+/g, ' ').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+        }
+
+        function buildVersionedUrl(ver) {
+            var href = window.location.href.split('#')[0];
+            var parts = href.split('?');
+            var base = parts[0];
+            var params = [];
+            if (parts[1]) {
+                var pairs = parts[1].split('&');
+                for (var i = 0; i < pairs.length; i++) {
+                    if (pairs[i] && pairs[i].indexOf('v=') !== 0) params.push(pairs[i]);
+                }
+            }
+            params.push('v=' + encodeURIComponent(String(ver)));
+            return base + '?' + params.join('&');
+        }
+
+        function isUserActivelyBusy() {
+            var modal = document.getElementById('student-reg-modal');
+            if (modal && !modal.classList.contains('hidden')) return true;
+            var active = document.activeElement;
+            if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return true;
+            var checked = document.querySelector('input[type="radio"]:checked');
+            if (checked) return true;
+            return false;
+        }
+
+        function applyAppUpdateNow(newVer) {
+            try { sessionStorage.setItem('g10_lite_auto_reloaded_v', String(newVer)); } catch (e) {}
+            window.location.replace(buildVersionedUrl(newVer));
+        }
+
+        function showUpdateAvailableBanner(newVer) {
+            if (document.getElementById('auto-update-banner')) return;
+            var div = document.createElement('div');
+            div.id = 'auto-update-banner';
+            div.className = 'update-banner';
+            div.innerHTML = '<span>🔄 يتوفر تحديث جديد للمنصة</span>' +
+                '<button type="button" onclick="applyAppUpdateNow(\'' + escapeHtml(newVer) + '\')" class="btn btn-sm btn-amber">تحديث الآن</button>';
+            document.body.appendChild(div);
+        }
+
+        function checkAutoUpdate(serverVersion) {
+            if (!serverVersion) return;
+            var sv = String(serverVersion).trim();
+            if (!sv || sv === APP_VERSION) return;
+
+            var alreadyTried = "";
+            try { alreadyTried = sessionStorage.getItem('g10_lite_auto_reloaded_v') || ""; } catch (e) {}
+            if (alreadyTried === sv || isUserActivelyBusy()) {
+                showUpdateAvailableBanner(sv);
+                return;
+            }
+            applyAppUpdateNow(sv);
         }
 
         function setCookie(name, value, days) {
@@ -583,21 +665,26 @@
             } catch (e) { return fallback; }
         }
 
-        function createEmptyDaySlots() {
+        function createEmptyBranchSlots() {
             var arr = [];
-            for (var i = 0; i < 6; i++) arr.push({ subject: "فراغ", teacher: "", branch: "علمي وأدبي" });
+            for (var i = 0; i < 6; i++) arr.push({ subject: "فراغ", teacher: "" });
             return arr;
         }
 
         function normalizeWeeklySchedule(ws) {
+            function makeDays() {
+                return {
+                    "0": createEmptyBranchSlots(), "1": createEmptyBranchSlots(),
+                    "2": createEmptyBranchSlots(), "3": createEmptyBranchSlots(), "4": createEmptyBranchSlots()
+                };
+            }
             var base = {
                 periodTimes: defaultPeriodTimes.slice(),
-                days: {
-                    "0": createEmptyDaySlots(), "1": createEmptyDaySlots(),
-                    "2": createEmptyDaySlots(), "3": createEmptyDaySlots(), "4": createEmptyDaySlots()
-                }
+                sci: makeDays(),
+                lit: makeDays()
             };
             if (!ws || typeof ws !== 'object') return base;
+
             if (Array.isArray(ws.periodTimes) && ws.periodTimes.length === 6) {
                 for (var t = 0; t < 6; t++) {
                     if (ws.periodTimes[t] && String(ws.periodTimes[t]).trim()) {
@@ -605,27 +692,70 @@
                     }
                 }
             }
-            if (ws.days && typeof ws.days === 'object') {
-                var keys = ["0", "1", "2", "3", "4"];
+
+            var keys = ["0", "1", "2", "3", "4"];
+            // الصيغة الجديدة (علمي + أدبي مستقلان)
+            if ((ws.sci && typeof ws.sci === 'object') || (ws.lit && typeof ws.lit === 'object')) {
                 for (var k = 0; k < keys.length; k++) {
                     var dk = keys[k];
-                    if (Array.isArray(ws.days[dk])) {
-                        var slots = [];
+                    if (ws.sci && Array.isArray(ws.sci[dk])) {
+                        var sSlots = [];
                         for (var p = 0; p < 6; p++) {
-                            var s = ws.days[dk][p];
-                            slots.push((s && typeof s === 'object')
-                                ? { subject: s.subject || "فراغ", teacher: s.teacher || "", branch: s.branch || "علمي وأدبي" }
-                                : { subject: "فراغ", teacher: "", branch: "علمي وأدبي" });
+                            var ss = ws.sci[dk][p];
+                            sSlots.push((ss && typeof ss === 'object')
+                                ? { subject: ss.subject || "فراغ", teacher: ss.subject === "فراغ" ? "" : (ss.teacher || "") }
+                                : { subject: "فراغ", teacher: "" });
                         }
-                        base.days[dk] = slots;
+                        base.sci[dk] = sSlots;
+                    }
+                    if (ws.lit && Array.isArray(ws.lit[dk])) {
+                        var lSlots = [];
+                        for (var q = 0; q < 6; q++) {
+                            var ls = ws.lit[dk][q];
+                            lSlots.push((ls && typeof ls === 'object')
+                                ? { subject: ls.subject || "فراغ", teacher: ls.subject === "فراغ" ? "" : (ls.teacher || "") }
+                                : { subject: "فراغ", teacher: "" });
+                        }
+                        base.lit[dk] = lSlots;
+                    }
+                }
+                return base;
+            }
+
+            // ترحيل تلقائي من الصيغة القديمة (days)
+            if (ws.days && typeof ws.days === 'object') {
+                for (var m = 0; m < keys.length; m++) {
+                    var dKey = keys[m];
+                    if (Array.isArray(ws.days[dKey])) {
+                        for (var idx = 0; idx < 6; idx++) {
+                            var item = ws.days[dKey][idx];
+                            if (!item || typeof item !== 'object' || !item.subject || item.subject === "فراغ") continue;
+                            var clean = { subject: item.subject, teacher: item.teacher || "" };
+                            if (item.branch === "علمي") {
+                                base.sci[dKey][idx] = { subject: clean.subject, teacher: clean.teacher };
+                            } else if (item.branch === "أدبي") {
+                                base.lit[dKey][idx] = { subject: clean.subject, teacher: clean.teacher };
+                            } else {
+                                base.sci[dKey][idx] = { subject: clean.subject, teacher: clean.teacher };
+                                base.lit[dKey][idx] = { subject: clean.subject, teacher: clean.teacher };
+                            }
+                        }
                     }
                 }
             }
             return base;
         }
 
+        function isSameSlotData(a, b) {
+            if (!a || !b) return false;
+            var aFree = !a.subject || a.subject === "فراغ";
+            var bFree = !b.subject || b.subject === "فراغ";
+            if (aFree || bFree) return false;
+            return a.subject === b.subject && normalizeArabicName(a.teacher) === normalizeArabicName(b.teacher);
+        }
+
         // =========================================================================
-        // 2. البيانات العامة المخزنة محلياً للعرض السريع فقط (بدون أي أسرار)
+        // 2. البيانات العامة المخزنة محلياً للعرض السريع فقط
         // =========================================================================
         var currentStudentProfile = safeParseLocal('g10_student_profile', null);
         var syrianG10Subjects = safeParseLocal('g10_subjects_v10', [
@@ -689,9 +819,9 @@
         function updateStudentBarUI() {
             var bar = document.getElementById('student-info-bar');
             if (currentStudentProfile) {
-                bar.innerHTML = "الطالب: <b style='color:#fff;'>" + escapeHtml(currentStudentProfile.name) +
-                    "</b> | الرمز: <b style='color:#fcd34d;font-family:monospace;'>" + escapeHtml(currentStudentProfile.code) +
-                    "</b> | الفرع: <b style='color:#6ee7b7;'>" + escapeHtml(currentStudentProfile.branch) + "</b>";
+                bar.innerHTML = "<b style='color:#fff;'>" + escapeHtml(currentStudentProfile.name) +
+                    "</b> • <b style='color:#fcd34d;font-family:monospace;'>" + escapeHtml(currentStudentProfile.code) +
+                    "</b> • <b style='color:#6ee7b7;'>" + escapeHtml(currentStudentProfile.branch) + "</b>";
             } else {
                 bar.innerText = "الصف العاشر (علمي / أدبي) - المنهاج السوري";
             }
@@ -743,11 +873,11 @@
         }
 
         // =========================================================================
-        // 3. الاتصال الآمن بالسيرفر (apiPost + fetchFromCloud)
+        // 3. الاتصال بالمنصة (apiPost + fetchFromCloud)
         // =========================================================================
         async function apiPost(action, payload, silentBadge) {
             var url = getActiveCloudUrl();
-            if (!url) return { ok: false, error: "رابط السيرفر غير محدد." };
+            if (!url) return { ok: false, error: "رابط المنصة غير محدد." };
 
             if (!silentBadge) updateSyncBadge("⬆️ جارٍ التثبيت...", "badge-sync-wait");
             try {
@@ -762,13 +892,13 @@
                 });
                 var data = await res.json();
                 if (!silentBadge) {
-                    updateSyncBadge(data && data.ok ? "🟢 متصل ومؤمّن" : "🔴 تعذر التثبيت",
+                    updateSyncBadge(data && data.ok ? "🟢 متصل" : "🔴 تعذر الاتصال",
                         data && data.ok ? "badge-sync-ok" : "badge-sync-err");
                 }
-                return data || { ok: false, error: "رد غير صالح من السيرفر." };
+                return data || { ok: false, error: "تعذر إتمام الطلب، حاول مجدداً." };
             } catch (e) {
-                if (!silentBadge) updateSyncBadge("🔴 الإنترنت ضعيف", "badge-sync-err");
-                return { ok: false, error: "تعذر الاتصال بالسيرفر، تأكد من الإنترنت وحاول مجدداً." };
+                if (!silentBadge) updateSyncBadge("🔴 غير متصل", "badge-sync-err");
+                return { ok: false, error: "تعذر الاتصال، تأكد من الإنترنت وحاول مجدداً." };
             }
         }
 
@@ -790,8 +920,12 @@
                 var data = await res.json();
 
                 if (!data || !data.ok) {
-                    updateSyncBadge("⚠️ السحابة قيد التهيئة", "badge-sync-wait");
+                    updateSyncBadge("⚠️ بانتظار البيانات", "badge-sync-wait");
                     return false;
+                }
+
+                if (data.appVersion) {
+                    checkAutoUpdate(data.appVersion);
                 }
 
                 if (Array.isArray(data.lessons)) lessons = data.lessons;
@@ -823,13 +957,13 @@
                 renderWeeklySchedule();
                 renderLessons();
                 renderQuizzes();
-                updateSyncBadge("🟢 متصل ومؤمّن", "badge-sync-ok");
+                updateSyncBadge("🟢 متصل", "badge-sync-ok");
 
                 if (showAlert) alert("✅ تم تحديث البرنامج والدروس والبيانات بنجاح!");
                 return true;
             } catch (e) {
-                if (!silent) updateSyncBadge("🔴 الإنترنت ضعيف", "badge-sync-err");
-                if (showAlert) alert("⚠️ تعذر الاتصال بالسيرفر، تأكد من اتصال الإنترنت وحاول مجدداً.");
+                if (!silent) updateSyncBadge("🔴 غير متصل", "badge-sync-err");
+                if (showAlert) alert("⚠️ تعذر الاتصال، تأكد من الإنترنت وحاول مجدداً.");
                 return false;
             } finally {
                 isSyncingNow = false;
@@ -886,7 +1020,7 @@
             }
 
             btn.disabled = true;
-            btn.innerText = "⏳ جارٍ التحقق وتثبيت الجلسة...";
+            btn.innerText = "⏳ جارٍ تسجيل الدخول...";
             secAlert.classList.add('hidden');
 
             var res = await apiPost("student_login", {
@@ -896,7 +1030,7 @@
             }, false);
 
             btn.disabled = false;
-            btn.innerText = "✅ تسجيل الدخول وتفعيل الجلسة";
+            btn.innerText = "✅ تسجيل الدخول";
 
             if (!res || !res.ok) {
                 secAlert.innerText = (res && res.error) ? res.error : "⛔ تعذر تسجيل الدخول، تأكد من الرمز أو الإنترنت.";
@@ -913,7 +1047,7 @@
             closeStudentRegModal();
 
             var extra = res.switchNotice ? ("\n" + res.switchNotice) : "";
-            alert("✅ أهلاً بك يا (" + res.profile.name + ")! تم تفعيل جلستك بنجاح." + extra);
+            alert("✅ أهلاً بك يا (" + res.profile.name + ")!" + extra);
             fetchFromCloud(false, true, false, true);
         }
 
@@ -961,7 +1095,7 @@
         }
 
         // =========================================================================
-        // 4. البرنامج التفاعلي الأسبوعي (6 حصص + استراحتان حتى 01:00)
+        // 4. البرنامج التفاعلي الأسبوعي (مساران مستقلان: علمي + أدبي)
         // =========================================================================
         function renderWeeklySchedule() {
             var branchEl = document.getElementById('schedule-branch-filter');
@@ -985,28 +1119,59 @@
             }
             document.getElementById('schedule-days-tabs').innerHTML = tabsHtml;
 
-            var daySlots = weeklySchedule.days[String(selectedScheduleDay)] || createEmptyDaySlots();
-            function buildCard(pIdx) {
-                var slot = daySlots[pIdx] || { subject: "فراغ", teacher: "", branch: "علمي وأدبي" };
-                var isFree = !slot.subject || slot.subject === "فراغ";
-                if (!isFree && branchFilter !== "الكل" && slot.branch !== "علمي وأدبي" && slot.branch !== branchFilter) {
-                    return '';
-                }
+            var dk = String(selectedScheduleDay);
+            var sciDay = weeklySchedule.sci[dk] || createEmptyBranchSlots();
+            var litDay = weeklySchedule.lit[dk] || createEmptyBranchSlots();
+
+            function buildSingleCard(pIdx, slot, branchKey, branchLabel) {
+                var isFree = !slot || !slot.subject || slot.subject === "فراغ";
                 if (isFree) {
                     return '<div class="sched-col"><div class="sched-card-free">' +
                         '<div class="sched-card-top"><span>الحصة ' + (pIdx + 1) + '</span><span dir="ltr" class="time-tag" style="background:#e2e8f0;color:#475569;">' + escapeHtml(times[pIdx] || '') + '</span></div>' +
                         '<div style="padding:8px 0;font-weight:800;">🌿 حصة فراغ</div>' +
                     '</div></div>';
                 }
-                var bCls = slot.branch === "أدبي" ? "branch-lit" : (slot.branch === "علمي وأدبي" ? "branch-both" : "branch-sci");
-                return '<div class="sched-col"><div onclick="jumpToSubjectFromSlot(' + selectedScheduleDay + ',' + pIdx + ')" class="sched-card">' +
+                var bCls = branchLabel === "أدبي" ? "branch-lit" : (branchLabel === "مشترك" ? "branch-both" : "branch-sci");
+                return '<div class="sched-col"><div onclick="jumpToSubjectFromSlot(' + selectedScheduleDay + ',' + pIdx + ',\'' + branchKey + '\')" class="sched-card">' +
                     '<div class="sched-card-top"><span style="font-weight:800;color:#4338ca;">الحصة ' + (pIdx + 1) + '</span><span dir="ltr" class="time-tag">' + escapeHtml(times[pIdx] || '') + '</span></div>' +
                     '<div style="font-size:15px;font-weight:800;color:#1e1b4b;">' + escapeHtml(slot.subject) + '</div>' +
                     '<div style="font-size:12px;color:#475569;margin:2px 0 8px 0;">👨‍🏫 ' + escapeHtml(slot.teacher || 'أستاذ المادة') + '</div>' +
                     '<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e2e8f0;padding-top:6px;font-size:11px;">' +
-                        '<span class="branch-pill ' + bCls + '">' + escapeHtml(slot.branch || 'علمي') + '</span>' +
+                        '<span class="branch-pill ' + bCls + '">' + escapeHtml(branchLabel) + '</span>' +
                         '<span style="color:#4338ca;font-weight:800;">دروس المادة ←</span>' +
                     '</div>' +
+                '</div></div>';
+            }
+
+            function buildCard(pIdx) {
+                var sSci = sciDay[pIdx] || { subject: "فراغ", teacher: "" };
+                var sLit = litDay[pIdx] || { subject: "فراغ", teacher: "" };
+
+                if (branchFilter === "علمي") return buildSingleCard(pIdx, sSci, 'sci', 'علمي');
+                if (branchFilter === "أدبي") return buildSingleCard(pIdx, sLit, 'lit', 'أدبي');
+
+                var sciFree = !sSci.subject || sSci.subject === "فراغ";
+                var litFree = !sLit.subject || sLit.subject === "فراغ";
+                if (sciFree && litFree) return buildSingleCard(pIdx, sSci, 'sci', 'علمي');
+                if (isSameSlotData(sSci, sLit)) return buildSingleCard(pIdx, sSci, 'sci', 'مشترك');
+
+                var sciHtml = sciFree
+                    ? '<div class="sched-sub-box sched-sub-free"><span class="branch-pill branch-sci">علمي</span> فراغ</div>'
+                    : '<div onclick="jumpToSubjectFromSlot(' + selectedScheduleDay + ',' + pIdx + ',\'sci\')" class="sched-sub-box sched-sub-sci">' +
+                        '<div style="display:flex;justify-content:space-between;align-items:center;"><b style="color:#1e1b4b;font-size:13px;">' + escapeHtml(sSci.subject) + '</b><span class="branch-pill branch-sci">🔬 علمي</span></div>' +
+                        '<div style="font-size:11px;color:#475569;">👨‍🏫 ' + escapeHtml(sSci.teacher || 'أستاذ المادة') + '</div>' +
+                    '</div>';
+
+                var litHtml = litFree
+                    ? '<div class="sched-sub-box sched-sub-free"><span class="branch-pill branch-lit">أدبي</span> فراغ</div>'
+                    : '<div onclick="jumpToSubjectFromSlot(' + selectedScheduleDay + ',' + pIdx + ',\'lit\')" class="sched-sub-box sched-sub-lit">' +
+                        '<div style="display:flex;justify-content:space-between;align-items:center;"><b style="color:#1e1b4b;font-size:13px;">' + escapeHtml(sLit.subject) + '</b><span class="branch-pill branch-lit">📖 أدبي</span></div>' +
+                        '<div style="font-size:11px;color:#475569;">👨‍🏫 ' + escapeHtml(sLit.teacher || 'أستاذ المادة') + '</div>' +
+                    '</div>';
+
+                return '<div class="sched-col"><div class="sched-card-split">' +
+                    '<div class="sched-card-top" style="border-bottom:1px solid #f1f5f9;padding-bottom:6px;"><span style="font-weight:800;color:#4338ca;">الحصة ' + (pIdx + 1) + '</span><span dir="ltr" class="time-tag">' + escapeHtml(times[pIdx] || '') + '</span></div>' +
+                    sciHtml + litHtml +
                 '</div></div>';
             }
 
@@ -1015,16 +1180,12 @@
             var g3 = buildCard(4) + buildCard(5);
             var cardsWrap = document.getElementById('schedule-selected-day-cards');
 
-            if (!g1 && !g2 && !g3) {
-                cardsWrap.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:20px;">لا توجد حصص مطابقة للفلتر في هذا اليوم.</div>';
-            } else {
-                cardsWrap.innerHTML =
-                    (g1 ? '<div class="sched-grid">' + g1 + '</div>' : '') +
-                    '<div class="break-bar"><span>☕ الاستراحة الأولى (15 دقيقة)</span><span dir="ltr" style="font-family:monospace;">' + BREAK_1_TIME + '</span></div>' +
-                    (g2 ? '<div class="sched-grid">' + g2 + '</div>' : '') +
-                    '<div class="break-bar"><span>☕ الاستراحة الثانية (15 دقيقة)</span><span dir="ltr" style="font-family:monospace;">' + BREAK_2_TIME + '</span></div>' +
-                    (g3 ? '<div class="sched-grid">' + g3 + '</div>' : '');
-            }
+            cardsWrap.innerHTML =
+                '<div class="sched-grid">' + g1 + '</div>' +
+                '<div class="break-bar"><span>☕ الاستراحة الأولى (15 دقيقة)</span><span dir="ltr" style="font-family:monospace;">' + BREAK_1_TIME + '</span></div>' +
+                '<div class="sched-grid">' + g2 + '</div>' +
+                '<div class="break-bar"><span>☕ الاستراحة الثانية (15 دقيقة)</span><span dir="ltr" style="font-family:monospace;">' + BREAK_2_TIME + '</span></div>' +
+                '<div class="sched-grid">' + g3 + '</div>';
 
             document.getElementById('schedule-full-thead').innerHTML =
                 '<tr>' +
@@ -1041,18 +1202,41 @@
 
             var tbodyHtml = '';
             for (var r = 0; r < WEEK_DAYS.length; r++) {
-                var slots = weeklySchedule.days[String(r)] || createEmptyDaySlots();
+                var sArr = weeklySchedule.sci[String(r)] || createEmptyBranchSlots();
+                var lArr = weeklySchedule.lit[String(r)] || createEmptyBranchSlots();
                 var rowBg = (r === jsDayNow) ? 'background-color:#ecfdf5;' : '';
+
                 function cellHtml(p) {
-                    var s = slots[p] || { subject: "فراغ", teacher: "", branch: "علمي وأدبي" };
-                    var isFree = !s.subject || s.subject === "فراغ";
-                    var okBranch = (branchFilter === "الكل") || isFree || s.branch === "علمي وأدبي" || s.branch === branchFilter;
-                    if (isFree || !okBranch) return '<td style="color:#94a3b8;background:#f8fafc;">' + (isFree ? 'فراغ' : '—') + '</td>';
-                    return '<td onclick="jumpToSubjectFromSlot(' + r + ',' + p + ')" style="cursor:pointer;">' +
-                        '<div style="font-weight:800;color:#1e1b4b;">' + escapeHtml(s.subject) + '</div>' +
-                        '<div style="font-size:10px;color:#64748b;">' + escapeHtml(s.teacher || '') + '</div>' +
-                    '</td>';
+                    var sSci = sArr[p] || { subject: "فراغ", teacher: "" };
+                    var sLit = lArr[p] || { subject: "فراغ", teacher: "" };
+
+                    if (branchFilter === "علمي" || branchFilter === "أدبي") {
+                        var bk = branchFilter === "أدبي" ? 'lit' : 'sci';
+                        var s = bk === 'lit' ? sLit : sSci;
+                        var isFree = !s.subject || s.subject === "فراغ";
+                        if (isFree) return '<td style="color:#94a3b8;background:#f8fafc;">فراغ</td>';
+                        return '<td onclick="jumpToSubjectFromSlot(' + r + ',' + p + ',\'' + bk + '\')" style="cursor:pointer;">' +
+                            '<div style="font-weight:800;color:#1e1b4b;">' + escapeHtml(s.subject) + '</div>' +
+                            '<div style="font-size:10px;color:#64748b;">' + escapeHtml(s.teacher || '') + '</div>' +
+                        '</td>';
+                    }
+
+                    var sciFree = !sSci.subject || sSci.subject === "فراغ";
+                    var litFree = !sLit.subject || sLit.subject === "فراغ";
+                    if (sciFree && litFree) return '<td style="color:#94a3b8;background:#f8fafc;">فراغ</td>';
+                    if (isSameSlotData(sSci, sLit)) {
+                        return '<td onclick="jumpToSubjectFromSlot(' + r + ',' + p + ',\'sci\')" style="cursor:pointer;">' +
+                            '<div style="font-weight:800;color:#1e1b4b;">' + escapeHtml(sSci.subject) + '</div>' +
+                            '<div style="font-size:10px;color:#64748b;">' + escapeHtml(sSci.teacher || '') + '</div>' +
+                            '<div style="font-size:9px;color:#6b21a8;font-weight:700;">مشترك</div>' +
+                        '</td>';
+                    }
+                    var inner = '';
+                    if (!sciFree) inner += '<div onclick="jumpToSubjectFromSlot(' + r + ',' + p + ',\'sci\')" style="cursor:pointer;background:#f0f9ff;border-radius:5px;padding:2px 4px;margin-bottom:3px;"><span style="font-size:9px;color:#0369a1;font-weight:700;">علمي: </span><b style="color:#1e1b4b;font-size:11px;">' + escapeHtml(sSci.subject) + '</b></div>';
+                    if (!litFree) inner += '<div onclick="jumpToSubjectFromSlot(' + r + ',' + p + ',\'lit\')" style="cursor:pointer;background:#fffbeb;border-radius:5px;padding:2px 4px;"><span style="font-size:9px;color:#92400e;font-weight:700;">أدبي: </span><b style="color:#1e1b4b;font-size:11px;">' + escapeHtml(sLit.subject) + '</b></div>';
+                    return '<td style="vertical-align:top;">' + inner + '</td>';
                 }
+
                 tbodyHtml += '<tr style="' + rowBg + '">' +
                     '<td style="font-weight:800;color:#1e1b4b;white-space:nowrap;">' + escapeHtml(WEEK_DAYS[r]) + (r === jsDayNow ? ' 🟢' : '') + '</td>' +
                     cellHtml(0) + cellHtml(1) + '<td class="sched-break-td">☕ 15 د</td>' +
@@ -1070,22 +1254,42 @@
             if (!strip) return;
             var isWeekend = (jsDayNow === 5 || jsDayNow === 6);
             var displayDay = isWeekend ? 0 : jsDayNow;
-            var slots = weeklySchedule.days[String(displayDay)] || createEmptyDaySlots();
+            var dk = String(displayDay);
+            var sciDay = weeklySchedule.sci[dk] || createEmptyBranchSlots();
+            var litDay = weeklySchedule.lit[dk] || createEmptyBranchSlots();
             var times = weeklySchedule.periodTimes || defaultPeriodTimes;
-            var studentBranch = currentStudentProfile ? (currentStudentProfile.branch || "الكل") : "الكل";
+            var studentBranch = currentStudentProfile ? (currentStudentProfile.branch || "علمي") : "الكل";
 
             var pills = '';
             for (var i = 0; i < 6; i++) {
                 if (i === 2) pills += '<span class="quick-pill quick-pill-break">☕ استراحة 09:30</span>';
                 if (i === 4) pills += '<span class="quick-pill quick-pill-break">☕ استراحة 11:15</span>';
-                var s = slots[i] || { subject: "فراغ", branch: "علمي وأدبي" };
-                var isFree = !s.subject || s.subject === "فراغ";
-                if (!isFree && studentBranch !== "الكل" && s.branch !== "علمي وأدبي" && s.branch !== studentBranch) continue;
-                if (isFree) {
-                    pills += '<span class="quick-pill quick-pill-free">ح' + (i + 1) + ': فراغ</span>';
+                var startT = (times[i] || '').split('-')[0].trim();
+
+                if (studentBranch === "علمي" || studentBranch === "أدبي") {
+                    var bk = studentBranch === "أدبي" ? 'lit' : 'sci';
+                    var s = bk === 'lit' ? litDay[i] : sciDay[i];
+                    var isFree = !s || !s.subject || s.subject === "فراغ";
+                    if (isFree) {
+                        pills += '<span class="quick-pill quick-pill-free">ح' + (i + 1) + ': فراغ</span>';
+                    } else {
+                        pills += '<button onclick="jumpToSubjectFromSlot(' + displayDay + ',' + i + ',\'' + bk + '\')" class="quick-pill">ح' + (i + 1) + ' (' + escapeHtml(startT) + '): ' + escapeHtml(s.subject) + '</button>';
+                    }
                 } else {
-                    var startT = (times[i] || '').split('-')[0].trim();
-                    pills += '<button onclick="jumpToSubjectFromSlot(' + displayDay + ',' + i + ')" class="quick-pill">ح' + (i + 1) + ' (' + escapeHtml(startT) + '): ' + escapeHtml(s.subject) + '</button>';
+                    var sSci = sciDay[i] || { subject: "فراغ", teacher: "" };
+                    var sLit = litDay[i] || { subject: "فراغ", teacher: "" };
+                    var sciFree = !sSci.subject || sSci.subject === "فراغ";
+                    var litFree = !sLit.subject || sLit.subject === "فراغ";
+                    if (sciFree && litFree) {
+                        pills += '<span class="quick-pill quick-pill-free">ح' + (i + 1) + ': فراغ</span>';
+                    } else if (isSameSlotData(sSci, sLit)) {
+                        pills += '<button onclick="jumpToSubjectFromSlot(' + displayDay + ',' + i + ',\'sci\')" class="quick-pill">ح' + (i + 1) + ' (' + escapeHtml(startT) + '): ' + escapeHtml(sSci.subject) + '</button>';
+                    } else {
+                        var parts = [];
+                        if (!sciFree) parts.push('علمي: ' + escapeHtml(sSci.subject));
+                        if (!litFree) parts.push('أدبي: ' + escapeHtml(sLit.subject));
+                        pills += '<button onclick="switchTab(\'schedule-tab\', document.getElementById(\'nav-btn-schedule\'))" class="quick-pill">ح' + (i + 1) + ' (' + escapeHtml(startT) + '): ' + parts.join(' | ') + '</button>';
+                    }
                 }
             }
 
@@ -1104,8 +1308,9 @@
             renderWeeklySchedule();
         }
 
-        function jumpToSubjectFromSlot(dayIdx, periodIdx) {
-            var slots = weeklySchedule.days[String(dayIdx)];
+        function jumpToSubjectFromSlot(dayIdx, periodIdx, branchKey) {
+            var bk = branchKey === 'lit' ? 'lit' : 'sci';
+            var slots = weeklySchedule[bk] && weeklySchedule[bk][String(dayIdx)];
             if (slots && slots[periodIdx] && slots[periodIdx].subject && slots[periodIdx].subject !== "فراغ") {
                 filterLessons(slots[periodIdx].subject);
                 switchTab('subjects-tab', document.getElementById('nav-btn-subjects'));
@@ -1113,7 +1318,7 @@
         }
 
         // =========================================================================
-        // 5. المواد والدروس والفيديو وسبر المعلومات (محصّنة ضد XSS)
+        // 5. المواد والدروس والفيديو وسبر المعلومات
         // =========================================================================
         function renderSubjects() {
             var grid = document.getElementById('subjects-grid');
