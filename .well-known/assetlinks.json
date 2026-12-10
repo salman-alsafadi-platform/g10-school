@@ -1,1 +1,9 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.salman_alsafadi_platform.twa",
+        "sha256_cert_fingerprints": ["B7:7A:CA:D6:45:82:9A:6D:DD:2F:52:76:EE:BC:43:D4:9A:19:E5:2D:8B:22:E9:C4:4F:5B:B6:1B:87:31:37:A2"]
+      }
+    }]
 
