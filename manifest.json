@@ -1,0 +1,45 @@
+{
+  "id": "./",
+  "name": "المنصة التعليمية الافتراضية — الصف العاشر",
+  "short_name": "منصة العاشر",
+  "description": "المنصة التعليمية الافتراضية للصف العاشر — المنهاج السوري (علمي وأدبي): القاعة المباشرة، البرنامج الأسبوعي، الدروس، السبر المؤتمت، وسجل الحضور.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#1E1B4B",
+  "theme_color": "#1E1B4B",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

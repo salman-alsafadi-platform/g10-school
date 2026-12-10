@@ -1,0 +1,172 @@
+:root {
+    --primary: #3525cd;
+    --primary-bright: #4f46e5;
+    --primary-deep: #1e1b4b;
+    --secondary: #006c4a;
+    --accent-gold: #f59e0b;
+    --surface: #faf8ff;
+    --surface-low: #f2f3ff;
+    --surface-card: #ffffff;
+    --card-border: rgba(79, 70, 229, 0.14);
+    --text-main: #131b2e;
+    --text-muted: #52556b;
+}
+
+html.dark {
+    --surface: #0b0e1c;
+    --surface-low: #13172b;
+    --surface-card: #161b33;
+    --card-border: rgba(129, 140, 248, 0.22);
+    --text-main: #eef0ff;
+    --text-muted: #a5acc9;
+}
+
+body {
+    background-color: var(--surface);
+    color: var(--text-main);
+    font-family: 'Tajawal', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Material Symbols FOUC Guard */
+.material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    vertical-align: middle;
+    flex-shrink: 0;
+    transition: opacity 0.15s ease;
+}
+html:not(.icons-ready) .material-symbols-outlined { opacity: 0; }
+.icon-filled { font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
+
+/* Academic Cards & Hero */
+.lms-card {
+    background-color: var(--surface-card);
+    border: 1px solid var(--card-border);
+    box-shadow: 0 4px 20px rgba(30, 27, 75, 0.05);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease;
+}
+html.dark .lms-card {
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.lms-card:hover {
+    border-color: rgba(79, 70, 229, 0.38);
+}
+
+.lms-hero {
+    background: linear-gradient(135deg, #16133a 0%, #231e5e 52%, #312594 100%);
+}
+html.dark .lms-hero {
+    background: linear-gradient(135deg, #121030 0%, #1d194d 55%, #2a217a 100%);
+}
+
+/* Pulse Dot */
+.pulse-dot {
+    animation: pulseAnim 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes pulseAnim {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.38; }
+}
+
+/* Tabs & Animations */
+.tab-content {
+    display: none;
+    animation: fadeUp 0.24s ease-out;
+}
+.tab-content.active {
+    display: block;
+}
+@keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Scrollbar Hiding */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Safe Bottom Padding for Floating Spotlight Pill */
+.safe-bottom {
+    padding-bottom: 112px;
+}
+
+/* Role Visibility System (preserves Tailwind flex/grid/block natively) */
+body:not(.role-teacher):not(.role-admin) .staff-only { display: none !important; }
+body:not(.role-teacher):not(.role-broadcaster):not(.role-admin) .broadcaster-or-staff { display: none !important; }
+body:not(.role-admin) .admin-only { display: none !important; }
+
+/* Floating Bottom Spotlight Pill Navigation (Inspired by Salkhad Smart, Styled for Royal Indigo LMS) */
+.nav-spotlight-pill {
+    position: relative;
+    background: rgba(24, 21, 61, 0.96);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(129, 140, 248, 0.3);
+    border-radius: 9999px;
+    box-shadow: 0 16px 40px rgba(15, 12, 46, 0.38);
+    overflow: hidden;
+}
+.spotlight-indicator {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    pointer-events: none;
+    transition: right 0.34s cubic-bezier(0.34, 1.35, 0.64, 1), width 0.25s ease;
+}
+.spotlight-bar {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 34px;
+    height: 4px;
+    border-radius: 0 0 8px 8px;
+    background: #fbbf24;
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.9);
+}
+.spotlight-beam {
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 58px;
+    height: 54px;
+    background: linear-gradient(180deg, rgba(251, 191, 36, 0.35) 0%, rgba(79, 70, 229, 0) 92%);
+    clip-path: polygon(24% 0%, 76% 0%, 100% 100%, 0% 100%);
+}
+.nav-pill-btn {
+    position: relative;
+    z-index: 2;
+    color: rgba(224, 231, 255, 0.62);
+    transition: color 0.22s ease, transform 0.22s ease;
+}
+.nav-pill-btn.active {
+    color: #fbbf24;
+    transform: translateY(-2px);
+}
+
+/* Deep Link Highlight Ring */
+.deep-link-highlight {
+    box-shadow: 0 0 0 3px #f59e0b, 0 12px 28px rgba(245, 158, 11, 0.28) !important;
+    transition: box-shadow 0.4s ease;
+}
+
+/* Dark Mode Form Inputs Polish */
+html.dark input,
+html.dark select,
+html.dark textarea {
+    background-color: #101426;
+    border-color: rgba(129, 140, 248, 0.25);
+    color: #eef0ff;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+    color: #7c85a6;
+}

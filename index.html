@@ -1,830 +1,1032 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html dir="rtl" lang="ar">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>المنصة التعليمية الافتراضية - الصف العاشر (سوريا)</title>
-
-    <!-- إعدادات تطبيق الهاتف والأيقونات الرمزية للشاشة الرئيسية (PWA) -->
-    <meta name="theme-color" content="#1e1b4b">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="منصة العاشر">
-
-    <link id="app-favicon" rel="icon" type="image/png">
-    <link id="apple-touch-icon" rel="apple-touch-icon">
-    <link id="pwa-manifest" rel="manifest">
-
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="theme-color" content="#1E1B4B"/>
+    <meta name="apple-mobile-web-app-capable" content="yes"/>
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+    <meta name="apple-mobile-web-app-title" content="منصة العاشر"/>
+    <title>المنصة التعليمية الافتراضية — الصف العاشر</title>
+    <meta name="description" content="المنصة التعليمية الافتراضية للصف العاشر — المنهاج السوري (علمي وأدبي): القاعة المباشرة، البرنامج الأسبوعي، الدروس، السبر المؤتمت، وسجل الحضور."/>
+    <link rel="icon" type="image/png" href="./favicon.png?v=16"/>
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=16"/>
+    <link rel="manifest" href="./manifest.json"/>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet"/>
+    <script>
+        if (document.fonts && document.fonts.load) {
+            document.fonts.load('24px "Material Symbols Outlined"')
+                .then(function(){ document.documentElement.classList.add('icons-ready'); })
+                .catch(function(){ document.documentElement.classList.add('icons-ready'); });
+            setTimeout(function(){ document.documentElement.classList.add('icons-ready'); }, 2200);
+        } else {
+            document.documentElement.classList.add('icons-ready');
+        }
+    </script>
+    <script src="https://cdn.tailwindcss.com/3.4.17?plugins=forms"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'lms-primary': '#3525cd',
+                        'lms-indigo': '#4f46e5',
+                        'lms-navy': '#1e1b4b',
+                        'lms-emerald': '#006c4a',
+                        'lms-gold': '#f59e0b'
+                    },
+                    fontFamily: { sans: ['Tajawal', 'sans-serif'] }
+                }
+            }
+        };
+    </script>
     <script>
         window.MathJax = {
-            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
             svg: { fontCache: 'global' }
         };
     </script>
     <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-
-    <style>
-        body { font-family: 'Cairo', sans-serif; }
-        .tab-content { display: none !important; }
-        .tab-content.active { display: block !important; }
-
-        /* التحكم بالصلاحيات: طالب / لابتوب بث / أستاذ / مدير */
-        .staff-only, .admin-only, .staff-block, .admin-only-box, .broadcaster-block { display: none !important; }
-
-        body.role-teacher .staff-only,
-        body.role-admin .staff-only { display: inline-flex !important; }
-
-        body.role-teacher .staff-block,
-        body.role-admin .staff-block { display: block !important; }
-
-        body.role-broadcaster .broadcaster-block,
-        body.role-teacher .broadcaster-block,
-        body.role-admin .broadcaster-block { display: block !important; }
-
-        body.role-admin .admin-only { display: inline-flex !important; }
-        body.role-admin .admin-only-box { display: block !important; }
-    </style>
+    <link rel="stylesheet" href="./styles.css?v=16"/>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[110] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
-    <!-- شريط تثبيت التطبيق على الشاشة الرئيسية للهاتف -->
-    <div id="pwa-install-banner" class="hidden bg-gradient-to-l from-emerald-900 via-teal-900 to-indigo-950 text-white px-4 py-2.5 shadow-md border-b border-emerald-500/30 z-40">
-        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-                <img id="banner-app-icon" src="" alt="شعار المنصة" class="w-9 h-9 rounded-xl shadow border border-white/20">
-                <div>
-                    <p class="text-xs md:text-sm font-extrabold text-emerald-200">ثبّت المنصة كتطبيق على شاشة هاتفك الرئيسية!</p>
-                    <p class="text-[11px] text-slate-300">تظهر أيقونة المنصة على شاشتك لفتح الدروس والقاعة بضغطة واحدة</p>
+    <!-- Fixed Glassmorphic Top Header -->
+    <header class="fixed top-0 inset-x-0 z-40 bg-white/90 dark:bg-[#0e1224]/90 backdrop-blur-xl border-b border-indigo-500/15 shadow-sm">
+        <div class="max-w-5xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2">
+            <!-- Right: Brand Logo & Title -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-lms-navy border-2 border-amber-400/70 shadow-sm overflow-hidden shrink-0 flex items-center justify-center">
+                    <img id="header-app-logo" src="./icon-192.png?v=16" alt="منصة العاشر" class="w-full h-full object-cover"/>
                 </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <button onclick="triggerPwaInstall()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-1.5 rounded-lg shadow transition">
-                    ➕ تثبيت التطبيق الآن
-                </button>
-                <button onclick="dismissPwaBanner()" class="text-slate-300 hover:text-white text-xs px-2 py-1">لاحقاً ✕</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- الشريط العلوي -->
-    <header class="bg-indigo-950 text-white shadow-lg sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
-            <div class="flex items-center gap-3">
-                <img id="header-app-logo" src="" alt="شعار" class="w-11 h-11 rounded-xl shadow-md border border-indigo-400/30">
-                <div>
-                    <div class="flex items-center flex-wrap gap-2">
-                        <h1 class="text-lg md:text-xl font-extrabold">المنصة التعليمية الافتراضية</h1>
-                        <span id="role-badge" class="bg-sky-500/20 text-sky-300 border border-sky-400/30 text-xs px-2.5 py-0.5 rounded-full font-bold">وضع الطالب 👨‍🎓</span>
-                        <span id="sync-status" class="bg-slate-800 text-slate-300 text-[11px] px-2.5 py-0.5 rounded-full">⏳ جارٍ الاتصال بالسحابة...</span>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="font-extrabold text-sm sm:text-base text-indigo-950 dark:text-indigo-50 truncate">المنصة التعليمية الافتراضية</h1>
+                        <span id="role-badge" class="hidden sm:inline-flex bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 text-[10px] px-2 py-0.5 rounded-full font-extrabold shrink-0">طالب 👨‍🎓</span>
                     </div>
-                    <div class="flex items-center gap-2 mt-0.5">
-                        <p id="student-info-bar" class="text-xs text-indigo-300">الصف العاشر (علمي / أدبي) - المنهاج السوري</p>
-                        <span id="device-lock-badge" class="hidden text-[10px] bg-emerald-900/80 text-emerald-300 border border-emerald-700 px-2 py-0.5 rounded">🛡️ جلسة نشطة + بصمة محصّنة</span>
-                    </div>
+                    <p class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate">الصف العاشر — المنهاج السوري</p>
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-                <button id="header-install-btn" onclick="triggerPwaInstall()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg font-bold text-xs inline-flex items-center gap-1 transition shadow">
-                    📲 تثبيت التطبيق
+            <!-- Left: Action Buttons -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="toggleDarkMode()" title="تبديل الوضع الليلي" class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-amber-300 border border-indigo-500/20 flex items-center justify-center hover:scale-105 transition">
+                    <span id="dark-mode-icon" class="material-symbols-outlined text-[19px]">dark_mode</span>
                 </button>
-                <button onclick="fetchFromCloud(true, false, false, true)" class="bg-indigo-800 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg font-bold text-xs inline-flex items-center gap-1 transition">
-                    🔄 تحديث البيانات
+                <button type="button" onclick="openNotificationsTab()" title="التنبيهات" class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-200 border border-indigo-500/20 flex items-center justify-center relative hover:scale-105 transition">
+                    <span class="material-symbols-outlined text-[19px]">notifications</span>
+                    <span id="header-notif-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-rose-600 border-2 border-white dark:border-[#0e1224] rounded-full pulse-dot"></span>
                 </button>
-                <button id="teacher-login-btn" onclick="openLoginModal('teacher')" style="display:none;" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-2 rounded-lg font-bold text-xs items-center gap-1 transition shadow">
-                    👨‍🏫 دخول الأستاذ
+                <button type="button" onclick="fetchFromCloud(true, false, false, true)" title="تحديث البيانات" class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-200 border border-indigo-500/20 flex items-center justify-center hover:scale-105 transition">
+                    <span class="material-symbols-outlined text-[19px]">sync</span>
                 </button>
-                <button id="admin-login-btn" onclick="openLoginModal('admin')" style="display:none;" class="bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded-lg font-bold text-xs items-center gap-1 transition shadow">
-                    👑 دخول المدير
+                <button type="button" id="header-install-btn" onclick="triggerPwaInstall()" title="تثبيت التطبيق" class="hidden sm:inline-flex items-center gap-1 px-2.5 h-9 rounded-xl bg-amber-400 hover:bg-amber-300 text-indigo-950 text-xs font-extrabold transition">
+                    <span class="material-symbols-outlined text-[17px]">install_mobile</span>
+                    <span>تثبيت</span>
                 </button>
-                <button id="logout-btn" onclick="logoutUser()" style="display:none;" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg font-bold text-xs items-center gap-1 transition">
-                    🚪 تسجيل خروج
+                <button type="button" id="teacher-login-btn" onclick="openLoginModal('teacher')" class="px-2.5 h-9 rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-xs font-extrabold items-center gap-1 hidden">👨‍🏫 <span class="hidden sm:inline">أستاذ</span></button>
+                <button type="button" id="admin-login-btn" onclick="openLoginModal('admin')" class="px-2.5 h-9 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 text-xs font-extrabold items-center gap-1 hidden">👑 <span class="hidden sm:inline">إدارة</span></button>
+                <button type="button" id="logout-btn" onclick="logoutUser(false)" title="تسجيل الخروج" class="px-2.5 h-9 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 text-xs font-extrabold items-center gap-1 hidden">
+                    <span class="material-symbols-outlined text-[17px]">logout</span>
+                    <span class="hidden sm:inline">خروج</span>
                 </button>
             </div>
         </div>
 
-        <nav class="bg-indigo-900/80 border-t border-indigo-800 backdrop-blur">
-            <div class="max-w-7xl mx-auto px-4 flex gap-2 overflow-x-auto py-2">
-                <button id="nav-btn-subjects" onclick="switchTab('subjects-tab', this)" class="nav-btn bg-indigo-600 text-white px-4 py-2 rounded-lg text-xs md:text-sm font-bold whitespace-nowrap transition">📚 القاعة المباشرة والمواد والـ Drive</button>
-                <button id="nav-btn-schedule" onclick="switchTab('schedule-tab', this)" class="nav-btn text-indigo-200 hover:bg-indigo-800 px-4 py-2 rounded-lg text-xs md:text-sm font-bold whitespace-nowrap transition">📅 برنامج الدروس الأسبوعي</button>
-                <button id="nav-btn-quiz" onclick="switchTab('quiz-tab', this)" class="nav-btn text-indigo-200 hover:bg-indigo-800 px-4 py-2 rounded-lg text-xs md:text-sm font-bold whitespace-nowrap transition">🧠 سبر المعلومات</button>
-                <button id="nav-btn-prep" onclick="switchTab('prep-tab', this)" class="staff-only nav-btn text-indigo-200 hover:bg-indigo-800 px-4 py-2 rounded-lg text-xs md:text-sm font-bold whitespace-nowrap transition">📝 تحضير درس جديد</button>
-                <button id="nav-btn-att" onclick="switchTab('attendance-tab', this)" class="staff-only nav-btn text-indigo-200 hover:bg-indigo-800 px-4 py-2 rounded-lg text-xs md:text-sm font-bold whitespace-nowrap transition">✅ سجل الحضور اليومي والأجهزة</button>
-                <button id="nav-btn-admin" onclick="switchTab('admin-tab', this)" class="admin-only nav-btn text-amber-300 hover:bg-indigo-800 px-4 py-2 rounded-lg text-xs md:text-sm font-bold whitespace-nowrap transition">👑 لوحة المدير والمواد والبرنامج</button>
+        <!-- Compact Identity & Sync Strip (Matches Stitch Top Status Strip) -->
+        <div class="bg-[#f2f3ff]/95 dark:bg-[#13172b]/95 border-t border-indigo-500/10">
+            <div class="max-w-5xl mx-auto px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 text-[11px] overflow-x-auto no-scrollbar">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-[16px] text-indigo-600 dark:text-indigo-300 shrink-0">account_circle</span>
+                    <div id="student-info-bar" class="truncate font-bold text-indigo-950 dark:text-indigo-100">الصف العاشر (علمي / أدبي) - المنهاج السوري</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="device-lock-badge" class="hidden bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-2 py-0.5 rounded-full text-[10px] font-extrabold">جلسة نشطة</span>
+                    <span id="sync-status" class="text-[10px] px-2.5 py-0.5 rounded-full font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">🟢 متصل</span>
+                </div>
             </div>
-        </nav>
+        </div>
     </header>
 
-    <!-- المحتوى الرئيسي -->
-    <main class="max-w-7xl mx-auto px-4 py-6 flex-grow w-full">
-
-        <!-- 1. قسم القاعة المباشرة والمواد ومجلد الـ Drive العام -->
-        <section id="subjects-tab" class="tab-content active space-y-6">
-
-            <!-- بانر القاعة الدراسية الموحدة لليوم الدراسي -->
-            <div class="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50">
-                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-2">
-                            <span class="inline-block w-3 h-3 bg-emerald-400 rounded-full animate-ping"></span>
-                            <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-xs px-2.5 py-0.5 rounded-full font-extrabold">البث المباشر الموحد لليوم الدراسي</span>
-                        </div>
-                        <h2 class="text-lg md:text-xl font-extrabold text-white">📹 قاعة الدوام الافتراضية (Google Meet)</h2>
-                        <p class="text-xs text-indigo-200">الرابط مفعل طوال اليوم الدراسي؛ يبقى الطلاب داخل القاعة ويتناوب الأساتذة على الحصص حسب البرنامج الأسبوعي</p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-                        <button onclick="joinDailyLiveRoom('علمي')" class="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-3 rounded-xl font-extrabold text-xs md:text-sm shadow-lg flex items-center justify-center gap-2 transition"><span>🔬</span> دخول قاعة العلمي المباشرة</button>
-                        <button onclick="joinDailyLiveRoom('أدبي')" class="flex-1 sm:flex-initial bg-amber-500 hover:bg-amber-400 text-slate-950 px-5 py-3 rounded-xl font-extrabold text-xs md:text-sm shadow-lg flex items-center justify-center gap-2 transition"><span>📖</span> دخول قاعة الأدبي المباشرة</button>
-                        <button onclick="switchTab('schedule-tab', document.getElementById('nav-btn-schedule'))" class="bg-indigo-700 hover:bg-indigo-600 text-white px-4 py-3 rounded-xl font-extrabold text-xs shadow transition">📅 حصص اليوم</button>
-                        <button onclick="shareDailyRoomWhatsApp()" class="staff-only bg-green-600 hover:bg-green-500 text-white px-3.5 py-3 rounded-xl font-bold text-xs shadow items-center gap-1 transition">📲 إرسال رابط اليوم للواتساب</button>
+    <!-- Main Content -->
+    <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pt-28 safe-bottom space-y-4">
+        <!-- Smart PWA Install Banner -->
+        <section id="pwa-install-banner" class="hidden">
+            <div class="lms-hero text-white p-3.5 rounded-2xl shadow-lg border border-amber-400/35 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img id="banner-app-icon" src="./icon-192.png?v=16" alt="أيقونة التطبيق" class="w-11 h-11 rounded-xl border border-amber-400/50 shrink-0"/>
+                    <div class="min-w-0">
+                        <h3 id="pwa-banner-title" class="text-xs sm:text-sm font-extrabold text-amber-300 truncate">ثبّت «منصة العاشر» على جهازك ⚡</h3>
+                        <p id="pwa-banner-desc" class="text-[11px] text-indigo-100/85 truncate">وصول أسرع بضغطة واحدة وتجربة تطبيق متكاملة</p>
                     </div>
                 </div>
-
-                <!-- يظهر للأساتذة والمدير ولابتوبات البث (H1, H2, H3) -->
-                <div class="broadcaster-block mt-4 pt-4 border-t border-indigo-800/80">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <span class="text-xs font-extrabold text-amber-300">⚙️ إعداد روابط القاعة المباشرة لليوم الدراسي:</span>
-                        <a href="https://meet.google.com/new" target="_blank" class="text-xs bg-indigo-800 hover:bg-indigo-700 text-indigo-200 px-3 py-1 rounded-lg font-bold">+ توليد غرفة Google Meet جديدة ↗</a>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
-                        <div class="flex items-center bg-indigo-950/80 border border-indigo-700 rounded-lg px-2.5 py-1.5">
-                            <span class="text-sky-300 font-bold ml-2 whitespace-nowrap">قاعة العلمي:</span>
-                            <input type="url" id="daily-meet-sci" dir="ltr" placeholder="https://meet.google.com/..." class="bg-transparent text-white w-full focus:outline-none text-left font-mono">
-                        </div>
-                        <div class="flex items-center bg-indigo-950/80 border border-indigo-700 rounded-lg px-2.5 py-1.5">
-                            <span class="text-amber-300 font-bold ml-2 whitespace-nowrap">قاعة الأدبي:</span>
-                            <input type="url" id="daily-meet-lit" dir="ltr" placeholder="https://meet.google.com/... (أو اتركه فارغاً لقاعة موحدة)" class="bg-transparent text-white w-full focus:outline-none text-left font-mono">
-                        </div>
-                        <button onclick="saveDailyMeetLinks()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-2 px-4 rounded-lg shadow transition">💾 تثبيت رابط القاعة لليوم الدراسي</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- شريط مصغّر لحصص اليوم السريع -->
-            <div id="today-quick-strip" class="bg-white rounded-2xl p-4 shadow-sm border border-indigo-200"></div>
-
-            <!-- خانة مجلد Google Drive العام للمواد والكتب والوظائف -->
-            <div class="bg-gradient-to-r from-amber-50 via-orange-50 to-sky-50 rounded-2xl p-5 shadow-sm border-2 border-amber-200">
-                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                    <div class="flex items-start gap-3">
-                        <div class="bg-amber-500 text-white p-3 rounded-2xl text-2xl shadow">📂</div>
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <h3 class="text-base md:text-lg font-extrabold text-slate-900">مكتبة المنهاج الشاملة والوظائف (Google Drive العام)</h3>
-                                <span class="bg-amber-200 text-amber-900 text-[11px] px-2.5 py-0.5 rounded-full font-extrabold">متاح لجميع الطلاب</span>
-                            </div>
-                            <p class="text-xs text-slate-600 mt-0.5">اضغط هنا للوصول السريع إلى كافة الكتب المدرسية، الملخصات، أوراق العمل، وتسليم الوظائف المطلوبة</p>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                        <button onclick="openGeneralDriveFolder()" class="flex-1 md:flex-initial bg-indigo-700 hover:bg-indigo-600 text-white px-5 py-3 rounded-xl font-extrabold text-xs md:text-sm shadow flex items-center justify-center gap-2 transition">
-                            <span>☁️</span> فتح مجلد المواد والوظائف (Drive) ↗
-                        </button>
-                        <button onclick="openHomeworkDriveFolder()" id="homework-drive-btn" class="hidden flex-1 md:flex-initial bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 rounded-xl font-extrabold text-xs md:text-sm shadow items-center justify-center gap-2 transition">
-                            <span>📝</span> نموذج تسليم الوظائف ↗
-                        </button>
-                        <!-- زر رفع الملخصات للأساتذة والمدير فقط -->
-                        <a href="https://docs.google.com/forms/d/e/1FAIpQLSfL4a5TwtZkplJQQssK6SZ2JmOlKFV3FPKQyZaspkfqE4WdfQ/viewform?usp=publish-editor" target="_blank" class="staff-only flex-1 md:flex-initial bg-purple-700 hover:bg-purple-600 text-white px-4 py-3 rounded-xl font-extrabold text-xs md:text-sm shadow items-center justify-center gap-2 transition">
-                            <span>📤</span> رفع ملخصات الدروس (للأساتذة) ↗
-                        </a>
-                    </div>
-                </div>
-
-                <!-- تحكم الأستاذ والمدير برابط مجلد الـ Drive العام ومجلد الوظائف -->
-                <div class="staff-block mt-4 pt-3 border-t border-amber-200/80">
-                    <span class="block text-xs font-extrabold text-indigo-950 mb-2">⚙️ تحديث روابط مجلدات Google Drive العامة (للأساتذة والمدير):</span>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
-                        <input type="url" id="general-drive-input" dir="ltr" placeholder="رابط مجلد المواد والملخصات العام (Google Drive)..." class="border border-amber-300 rounded-lg p-2 bg-white text-left font-mono">
-                        <input type="url" id="homework-drive-input" dir="ltr" placeholder="رابط نموذج/مجلد الوظائف وأوراق العمل (اختياري)..." class="border border-amber-300 rounded-lg p-2 bg-white text-left font-mono">
-                        <button onclick="saveGeneralDriveLinks()" class="bg-indigo-900 hover:bg-indigo-800 text-white font-bold py-2 px-4 rounded-lg shadow transition">
-                            💾 حفظ وتعميم روابط الـ Drive للطلاب
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- فلترة المواد -->
-            <div class="flex flex-wrap justify-between items-center gap-4">
-                <div>
-                    <h2 class="text-xl font-extrabold text-slate-800">مواد المنهاج وأرشيف الدروس (Drive)</h2>
-                    <p class="text-xs md:text-sm text-slate-500">اختر المادة لعرض دروسها أو افتح مجلد الـ Drive الخاص بها لتحميل الملخصات والوظائف</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button onclick="switchTab('admin-tab', document.getElementById('nav-btn-admin'))" class="admin-only bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 rounded-lg text-xs font-extrabold shadow-sm">
-                        ➕ إضافة / حذف مواد المنهاج
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="pwa-banner-btn" onclick="triggerPwaInstall()" class="bg-amber-400 hover:bg-amber-300 text-indigo-950 px-3 py-1.5 rounded-xl text-xs font-extrabold transition">تثبيت فوري</button>
+                    <button type="button" onclick="dismissPwaBanner()" title="إخفاء" class="p-1 text-indigo-200 hover:text-white">
+                        <span class="material-symbols-outlined text-[18px]">close</span>
                     </button>
-                    <button onclick="filterLessons('الكل')" class="bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-sm">عرض كل المواد</button>
-                </div>
-            </div>
-
-            <div id="subjects-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3"></div>
-
-            <!-- جدول الدروس -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-                <div class="flex flex-wrap justify-between items-center gap-2 mb-4 border-b pb-3">
-                    <h3 class="text-base md:text-lg font-extrabold text-indigo-950 flex items-center gap-2">
-                        <span>📌</span> جدول الدروس والوظائف والتسجيلات المرفوعة (Google Drive)
-                        <span id="current-filter-badge" class="bg-indigo-100 text-indigo-800 text-xs px-2.5 py-0.5 rounded-full">الكل</span>
-                    </h3>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-right border-collapse">
-                        <thead>
-                            <tr class="bg-slate-100 text-slate-600 text-xs uppercase">
-                                <th class="p-3 rounded-r-lg">المادة</th>
-                                <th class="p-3">الفرع</th>
-                                <th class="p-3">أستاذ المادة</th>
-                                <th class="p-3">عنوان الدرس</th>
-                                <th class="p-3">الشرح والوظيفة</th>
-                                <th class="p-3">التاريخ</th>
-                                <th class="p-3 text-center">ملخص / وظيفة (Drive)</th>
-                                <th class="p-3 text-center">تسجيل الحصة (Drive / فيديو)</th>
-                                <th class="p-3 rounded-l-lg text-center">مشاركة / إدارة</th>
-                            </tr>
-                        </thead>
-                        <tbody id="lessons-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
-                    </table>
                 </div>
             </div>
         </section>
 
-        <!-- 2. قسم البرنامج التفاعلي الأسبوعي للدروس -->
-        <section id="schedule-tab" class="tab-content space-y-5">
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-                <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-4">
-                    <div>
-                        <h2 class="text-xl font-extrabold text-indigo-950">📅 البرنامج التفاعلي الأسبوعي للدروس</h2>
-                        <p class="text-xs text-slate-500">الأحد إلى الخميس (الجمعة والسبت عطلة) • 6 حصص × 45 دقيقة (08:00 ص – 01:00 ظ) مع استراحتين بمدة 15 دقيقة</p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <select id="schedule-branch-filter" onchange="renderWeeklySchedule()" class="border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 font-bold text-slate-700">
-                            <option value="الكل">كل الفروع (علمي + أدبي)</option>
-                            <option value="علمي">الفرع العلمي فقط 🔬</option>
-                            <option value="أدبي">الفرع الأدبي فقط 📖</option>
-                        </select>
-                        <button id="schedule-my-classes-btn" onclick="toggleMyClassesFilter()" class="staff-only bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-3 py-2 rounded-lg font-bold transition">👨‍🏫 حصصي فقط</button>
-                        <button onclick="switchTab('admin-tab', document.getElementById('nav-btn-admin'))" class="admin-only bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg font-bold shadow transition">✏️ تعديل البرنامج (المدير)</button>
-                    </div>
+        <!-- Desktop Quick Navigation Pills -->
+        <nav class="hidden md:flex items-center gap-2 lms-card p-1.5 rounded-2xl overflow-x-auto no-scrollbar">
+            <button type="button" id="nav-btn-subjects" onclick="switchTab('subjects-tab', this)" class="nav-btn flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-lms-primary text-white transition">
+                <span class="material-symbols-outlined text-[18px]">meeting_room</span><span>القاعة والدروس</span>
+            </button>
+            <button type="button" id="nav-btn-schedule" onclick="switchTab('schedule-tab', this)" class="nav-btn flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition">
+                <span class="material-symbols-outlined text-[18px]">calendar_month</span><span>البرنامج الأسبوعي</span>
+            </button>
+            <button type="button" id="nav-btn-quiz" onclick="switchTab('quiz-tab', this)" class="nav-btn flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition">
+                <span class="material-symbols-outlined text-[18px]">quiz</span><span>سبر المعلومات</span>
+            </button>
+            <button type="button" id="nav-btn-prep" onclick="switchTab('prep-tab', this)" class="nav-btn staff-only flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition">
+                <span class="material-symbols-outlined text-[18px]">edit_note</span><span>تحضير درس</span>
+            </button>
+            <button type="button" id="nav-btn-attendance" onclick="switchTab('attendance-tab', this)" class="nav-btn broadcaster-or-staff flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition">
+                <span class="material-symbols-outlined text-[18px]">fact_check</span><span>سجل الحضور</span>
+            </button>
+            <button type="button" id="nav-btn-notifications" onclick="switchTab('notifications-tab', this)" class="nav-btn flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition">
+                <span class="material-symbols-outlined text-[18px]">notifications_active</span><span>التنبيهات</span>
+            </button>
+            <button type="button" id="nav-btn-admin" onclick="switchTab('admin-tab', this)" class="nav-btn admin-only flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition">
+                <span class="material-symbols-outlined text-[18px]">admin_panel_settings</span><span>لوحة المدير</span>
+            </button>
+        </nav>
+
+        <!-- =============================================================== -->
+        <!-- TAB 1: القاعة والدروس (subjects-tab)                            -->
+        <!-- =============================================================== -->
+        <section id="subjects-tab" class="tab-content active space-y-4">
+            <!-- Hero Live Google Meet Card -->
+            <div class="lms-hero text-white p-5 rounded-3xl shadow-xl border border-indigo-400/30 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-3 py-1 rounded-full text-[11px] font-extrabold">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>مباشر الآن
+                    </span>
+                    <button type="button" onclick="shareDailyRoomWhatsApp()" class="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-indigo-100 px-3 py-1 rounded-full text-[11px] font-bold transition">
+                        <span class="material-symbols-outlined text-[15px]">share</span><span>مشاركة رابط القاعة</span>
+                    </button>
                 </div>
 
-                <!-- أزرار أيام الأسبوع -->
-                <div id="schedule-days-tabs" class="flex flex-wrap gap-2"></div>
-
-                <!-- عرض حصص اليوم المختار مع فواصل الاستراحة -->
-                <div id="schedule-selected-day-cards" class="space-y-3"></div>
-
-                <!-- عرض الجدول الأسبوعي الكامل -->
-                <div class="pt-4 border-t">
-                    <h3 class="text-sm font-extrabold text-indigo-950 mb-3">📋 العرض الشبكي الكامل لأيام الدوام (الأحد – الخميس):</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-center border-collapse text-xs min-w-[920px]">
-                            <thead id="schedule-full-thead"></thead>
-                            <tbody id="schedule-full-tbody" class="divide-y divide-slate-200"></tbody>
-                        </table>
-                    </div>
+                <div>
+                    <h2 class="text-lg sm:text-xl font-extrabold flex items-center gap-2">
+                        <span class="material-symbols-outlined text-amber-300 text-[24px]">videocam</span>
+                        <span>قاعة الدوام الافتراضية (Google Meet)</span>
+                    </h2>
+                    <p class="text-xs text-indigo-100/80 mt-1 leading-relaxed">انضم للجلسة المباشرة التفاعلية مع الكادر التعليمي للمنهاج السوري الحديث حسب برنامج الحصص اليومي.</p>
                 </div>
-            </div>
-        </section>
 
-        <!-- 3. قسم سبر المعلومات -->
-        <section id="quiz-tab" class="tab-content space-y-6">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-                    <div class="flex justify-between items-center border-b pb-4 mb-6">
-                        <div>
-                            <h2 class="text-xl font-extrabold text-indigo-950">🧠 سبر المعلومات المؤتمت</h2>
-                            <p class="text-xs text-slate-500">اختر الإجابة الصحيحة ثم اضغط على تصحيح الاختبار</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" onclick="joinDailyLiveRoom('علمي')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-white py-3 px-4 rounded-2xl font-extrabold text-sm shadow-lg shadow-emerald-950/30 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                        <span class="material-symbols-outlined text-[20px]">science</span>
+                        <span>دخول قاعة العلمي (Google Meet)</span>
+                    </button>
+                    <button type="button" onclick="joinDailyLiveRoom('أدبي')" class="w-full bg-amber-500 hover:bg-amber-400 text-indigo-950 py-3 px-4 rounded-2xl font-extrabold text-sm shadow-lg shadow-amber-950/25 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                        <span class="material-symbols-outlined text-[20px]">menu_book</span>
+                        <span>دخول قاعة الأدبي (Google Meet)</span>
+                    </button>
+                </div>
+
+                <!-- Collapsible Staff / Broadcaster Meet Link Settings -->
+                <details class="broadcaster-or-staff bg-white/10 rounded-2xl border border-white/15 overflow-hidden">
+                    <summary class="cursor-pointer px-4 py-2.5 text-xs font-extrabold text-amber-200 flex items-center justify-between select-none">
+                        <span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[17px]">tune</span>تحديث روابط قاعات Google Meet (للإدارة والأساتذة والبث)</span>
+                        <span class="material-symbols-outlined text-[18px]">expand_more</span>
+                    </summary>
+                    <div class="p-3.5 pt-1 space-y-2.5">
+                        <div class="flex justify-end">
+                            <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] bg-indigo-500/30 hover:bg-indigo-500/45 text-amber-200 px-3 py-1 rounded-xl font-extrabold transition">+ توليد غرفة Google Meet جديدة ↗</a>
                         </div>
-                        <div id="quiz-score-badge" class="hidden bg-emerald-100 text-emerald-800 px-4 py-2 rounded-xl font-extrabold text-sm"></div>
-                    </div>
-                    <div id="quiz-questions-container" class="space-y-6"></div>
-                    <div class="mt-6 pt-4 border-t flex justify-end gap-3">
-                        <button onclick="resetQuiz()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2.5 rounded-xl font-bold text-sm">إعادة المحاولة</button>
-                        <button onclick="submitQuiz()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-bold text-sm shadow">✅ تصحيح الاختبار</button>
-                    </div>
-                </div>
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-                    <div class="staff-block">
-                        <h3 class="text-lg font-extrabold text-indigo-950 mb-3">➕ إضافة سؤال سبر جديد</h3>
-                        <form onsubmit="addQuizQuestion(event)" class="space-y-3 text-sm">
-                            <select id="quiz-sub" class="w-full border rounded-lg p-2 bg-slate-50"></select>
-                            <input type="text" id="quiz-q" required placeholder="نص السؤال..." class="w-full border rounded-lg p-2 bg-slate-50">
-                            <div class="grid grid-cols-2 gap-2">
-                                <input type="text" id="quiz-opt0" required placeholder="الخيار 1" class="border rounded-lg p-2 bg-slate-50">
-                                <input type="text" id="quiz-opt1" required placeholder="الخيار 2" class="border rounded-lg p-2 bg-slate-50">
-                                <input type="text" id="quiz-opt2" required placeholder="الخيار 3" class="border rounded-lg p-2 bg-slate-50">
-                                <input type="text" id="quiz-opt3" required placeholder="الخيار 4" class="border rounded-lg p-2 bg-slate-50">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-indigo-100 mb-1">رابط قاعة العلمي / الموحدة</label>
+                                <input id="daily-meet-sci" type="url" dir="ltr" placeholder="https://meet.google.com/..." class="w-full rounded-xl bg-white/95 dark:bg-[#0e1224] text-slate-900 dark:text-white border-0 px-3 py-2 text-xs"/>
                             </div>
-                            <select id="quiz-correct" class="w-full border rounded-lg p-2 bg-slate-50">
-                                <option value="0">الصحيح: الخيار 1</option>
-                                <option value="1">الصحيح: الخيار 2</option>
-                                <option value="2">الصحيح: الخيار 3</option>
-                                <option value="3">الصحيح: الخيار 4</option>
-                            </select>
-                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg shadow">حفظ ومزامنة السؤال</button>
-                        </form>
+                            <div>
+                                <label class="block text-[11px] font-bold text-indigo-100 mb-1">رابط قاعة الأدبي (اختياري)</label>
+                                <input id="daily-meet-lit" type="url" dir="ltr" placeholder="https://meet.google.com/..." class="w-full rounded-xl bg-white/95 dark:bg-[#0e1224] text-slate-900 dark:text-white border-0 px-3 py-2 text-xs"/>
+                            </div>
+                        </div>
+                        <button type="button" onclick="saveDailyMeetLinks()" class="w-full bg-amber-400 hover:bg-amber-300 text-indigo-950 py-2.5 rounded-xl font-extrabold text-xs transition">💾 تثبيت وتعميم رابط القاعة لليوم</button>
                     </div>
-                    <div class="text-center py-8 text-slate-500 text-sm" id="student-quiz-note">💡 تدرب على الأسئلة المؤتمتة هنا واختبر معلوماتك أولاً بأول.</div>
-                </div>
+                </details>
             </div>
-        </section>
 
-        <!-- 4. قسم تحضير الأساتذة -->
-        <section id="prep-tab" class="tab-content">
-            <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-                <div class="flex flex-wrap justify-between items-center gap-2 mb-4 border-b pb-3">
-                    <div>
-                        <h2 class="text-xl font-extrabold text-indigo-950">📝 تحضير درس جديد</h2>
-                        <p class="text-xs text-slate-500">يتم حفظ المسودة تلقائياً إذا تأخرت في إكمال البيانات أو انتقلت لصفحة أخرى</p>
-                    </div>
-                    <span id="prep-teacher-label" class="bg-amber-100 text-amber-900 text-xs font-extrabold px-3 py-1.5 rounded-lg"></span>
-                </div>
+            <!-- Today Quick Strip -->
+            <div id="today-quick-strip" class="lms-card p-4 rounded-2xl"></div>
 
-                <!-- شريط توضيح المادة المثبتة وحالة المسودة -->
-                <div id="prep-subject-lock-banner" class="mb-4 p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div id="prep-lock-status-text" class="font-bold text-indigo-950">📌 المادة مرتبطة بحسابك تلقائياً</div>
-                    <div class="flex items-center gap-2">
-                        <span id="prep-draft-badge" class="hidden bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full font-extrabold">💾 تم حفظ المسودة تلقائياً</span>
-                        <button type="button" onclick="clearLessonDraft(true)" id="clear-draft-btn" class="hidden text-rose-600 hover:underline font-bold">مسح المسودة</button>
+            <!-- Google Drive Library Card -->
+            <div class="lms-card p-4 rounded-3xl space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-2xl bg-indigo-500/10 text-lms-primary dark:text-indigo-300 flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[22px]">folder_shared</span>
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-sm text-indigo-950 dark:text-indigo-50">مكتبة Google Drive العامة للمنهاج</h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">الكتب المدرسية الرسمية وملفات الدروس وأوراق العمل</p>
+                        </div>
                     </div>
                 </div>
-
-                <!-- زر سريع لنموذج رفع الملخصات الخاص بالأساتذة والمدير -->
-                <div class="mb-4 p-3.5 rounded-xl bg-purple-50 border border-purple-200 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <span class="text-xs font-extrabold text-purple-950 block">📤 رفع ملخصات وملفات الدرس على Drive المدرسة:</span>
-                        <span class="text-[11px] text-purple-700">ارفع ملفات PDF أو صور الملخصات مباشرة لتنزل تلقائياً في مجلد مادتك</span>
-                    </div>
-                    <a href="https://docs.google.com/forms/d/e/1FAIpQLSfL4a5TwtZkplJQQssK6SZ2JmOlKFV3FPKQyZaspkfqE4WdfQ/viewform?usp=publish-editor" target="_blank" class="bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded-lg font-extrabold text-xs shadow transition whitespace-nowrap">
-                        📤 فتح نموذج رفع الملخصات ↗
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" onclick="openGeneralDriveFolder()" class="w-full bg-lms-navy hover:bg-indigo-900 text-white py-2.5 px-4 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2 transition">
+                        <span class="material-symbols-outlined text-[18px] text-amber-300">auto_stories</span>
+                        <span>فتح مجلد الكتب والمواد (Drive)</span>
+                    </button>
+                    <button type="button" id="homework-drive-btn" onclick="openHomeworkDriveFolder()" class="hidden w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 px-4 rounded-2xl font-extrabold text-xs items-center justify-center gap-2 transition">
+                        <span class="material-symbols-outlined text-[18px]">cloud_upload</span>
+                        <span>تسليم الوظائف (Drive)</span>
+                    </button>
+                    <a href="https://docs.google.com/forms/d/e/1FAIpQLSfL4a5TwtZkplJQQssK6SZ2JmOlKFV3FPKQyZaspkfqE4WdfQ/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer" class="staff-only sm:col-span-2 w-full bg-purple-700 hover:bg-purple-600 text-white py-2.5 px-4 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2 transition">
+                        <span class="material-symbols-outlined text-[18px]">upload_file</span>
+                        <span>📤 رفع ملخصات الدروس على Drive المدرسة (للأساتذة) ↗</span>
                     </a>
                 </div>
-
-                <form id="prep-form" onsubmit="saveLesson(event)" oninput="saveLessonDraft()" onchange="saveLessonDraft()" class="space-y-4">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div>
-                            <label class="block text-sm font-bold mb-1">المادة الدراسية:</label>
-                            <select id="prep-subject" required class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50"></select>
+                <details class="staff-only bg-indigo-500/5 rounded-2xl border border-indigo-500/15 overflow-hidden">
+                    <summary class="cursor-pointer px-3.5 py-2 text-xs font-extrabold text-lms-primary dark:text-indigo-300 flex items-center justify-between select-none">
+                        <span>⚙️ تعديل روابط مكتبة Google Drive (للأساتذة والإدارة)</span>
+                        <span class="material-symbols-outlined text-[18px]">expand_more</span>
+                    </summary>
+                    <div class="p-3 pt-1 space-y-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input id="general-drive-input" type="url" dir="ltr" placeholder="رابط مجلد المنهاج العام (https://drive.google.com/...)" class="w-full rounded-xl border-slate-300 text-xs py-2 px-3"/>
+                            <input id="homework-drive-input" type="url" dir="ltr" placeholder="رابط مجلد تسليم الوظائف (اختياري)" class="w-full rounded-xl border-slate-300 text-xs py-2 px-3"/>
                         </div>
-                        <div>
-                            <label class="block text-sm font-bold mb-1">الفرع المستهدف:</label>
-                            <select id="prep-branch" required class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50">
-                                <option value="علمي">علمي 🔬</option>
-                                <option value="أدبي">أدبي 📖</option>
-                                <option value="علمي وأدبي">مشترك (علمي وأدبي) 👥</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-bold mb-1">تاريخ الحصة:</label>
-                            <input type="date" id="prep-date" required class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50">
-                        </div>
+                        <button type="button" onclick="saveGeneralDriveLinks()" class="w-full bg-lms-primary hover:bg-indigo-700 text-white py-2 rounded-xl text-xs font-extrabold transition">💾 حفظ وتعميم روابط Drive</button>
                     </div>
-                    <div>
-                        <label class="block text-sm font-bold mb-1">عنوان الدرس:</label>
-                        <input type="text" id="prep-title" placeholder="مثال: التوابع العددية والمعادلات من الدرجة الثانية" required class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50">
-                    </div>
-                    <div>
-                        <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
-                            <label class="block text-sm font-bold">الشرح والملاحظات والوظيفة المطلوبة:</label>
-                            <div class="flex flex-wrap gap-1 text-xs">
-                                <button type="button" onclick="insertMath('$\\sqrt{x}$')" class="bg-indigo-50 text-indigo-800 px-2 py-1 rounded border font-bold">√ جذر</button>
-                                <button type="button" onclick="insertMath('$\\frac{a}{b}$')" class="bg-indigo-50 text-indigo-800 px-2 py-1 rounded border font-bold">a/b كسر</button>
-                                <button type="button" onclick="insertMath('$x^2$')" class="bg-indigo-50 text-indigo-800 px-2 py-1 rounded border font-bold">x² أس</button>
-                                <button type="button" onclick="insertMath('$\\Delta = b^2 - 4ac$')" class="bg-indigo-50 text-indigo-800 px-2 py-1 rounded border font-bold">Δ المميز</button>
-                            </div>
-                        </div>
-                        <textarea id="prep-notes" rows="4" required placeholder="اكتب ملخص الدرس أو الوظيفة المطلوبة..." class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50"></textarea>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold mb-1 text-slate-600">📄 رابط الملخص أو الوظيفة على Drive (اختياري):</label>
-                            <input type="url" id="prep-pdf" dir="ltr" placeholder="https://drive.google.com/..." class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50 text-left text-xs font-mono">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold mb-1 text-slate-600">🎬 رابط تسجيل الحصة على Drive (اختياري):</label>
-                            <input type="url" id="prep-video" dir="ltr" placeholder="https://drive.google.com/..." class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50 text-left text-xs font-mono">
-                        </div>
-                    </div>
-                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 rounded-xl transition shadow">💾 حفظ تحضير الدرس في الجدول</button>
-                </form>
+                </details>
             </div>
-        </section>
 
-        <!-- 5. قسم سجل الحضور اليومي وقفل الأجهزة -->
-        <section id="attendance-tab" class="tab-content">
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
-                <div class="flex flex-wrap justify-between items-center gap-4 border-b pb-4">
-                    <div>
-                        <h2 class="text-xl font-extrabold text-indigo-950">✅ سجل الحضور اليومي وإدارة الحماية المدمجة</h2>
-                        <p class="text-xs text-slate-500">يُسجّل حضور كل يوم دوام تلقائياً (الجمعة والسبت عطلة مستثناة من Excel ونسبة الحضور) • حد تبديل الأجهزة: 3 تبديلات</p>
+            <!-- Subjects Grid -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="font-extrabold text-sm sm:text-base text-indigo-950 dark:text-indigo-50 flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-lms-primary dark:text-indigo-400 text-[20px]">grid_view</span>
+                        <span>مواد الصف العاشر</span>
+                    </h3>
+                    <button type="button" onclick="filterLessons('الكل')" class="text-xs font-extrabold text-lms-primary dark:text-amber-300 hover:underline">عرض كل المواد</button>
+                </div>
+                <div id="subjects-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
+            </div>
+
+            <!-- Instant Search & Lessons Archive -->
+            <div class="lms-card p-4 sm:p-5 rounded-3xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lms-primary dark:text-indigo-300 text-[22px]">video_library</span>
+                        <h3 class="font-extrabold text-sm sm:text-base text-indigo-950 dark:text-indigo-50">أرشيف الدروس المسجّلة والملخصات</h3>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <button onclick="exportDailyAttendanceCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-extrabold shadow">📊 تصدير Excel لليوم المحدد</button>
-                        <button onclick="exportMonthlyAttendanceCSV()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-4 py-2 rounded-lg font-extrabold shadow">📅 تصدير التقرير التراكمي (أيام الدوام فقط)</button>
+                    <div class="flex items-center gap-1.5">
+                        <span id="current-filter-badge" class="bg-indigo-500/15 text-lms-primary dark:text-indigo-300 text-xs font-extrabold px-3 py-1 rounded-full">الكل</span>
+                        <span id="lessons-count-badge" class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold px-2.5 py-1 rounded-full">0</span>
                     </div>
                 </div>
 
-                <!-- شريط اختيار التاريخ وإحصائيات اليوم -->
-                <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 flex flex-wrap justify-between items-center gap-3">
-                    <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <span class="font-extrabold text-indigo-950">📆 تاريخ الكشف:</span>
-                        <input type="date" id="att-date-picker" onchange="renderStudents()" class="border border-indigo-300 rounded-lg px-3 py-1.5 bg-white font-bold text-indigo-950">
-                        <button onclick="setAttToLastSchoolDay()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg font-bold">آخر يوم دوام</button>
-                        <button onclick="setAttDateOffset(0)" class="bg-white border border-indigo-300 text-indigo-900 px-3 py-1.5 rounded-lg font-bold">اليوم</button>
-                        <button onclick="setAttDateOffset(-1)" class="bg-white border border-indigo-300 text-indigo-900 px-3 py-1.5 rounded-lg font-bold">أمس</button>
-                        <span id="att-day-name-badge" class="bg-indigo-100 text-indigo-900 px-2.5 py-1 rounded-lg font-extrabold"></span>
+                <!-- مساعد البحث الذكي «سنفور» + أزرار الفلترة السريعة -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 px-1">
+                        <div class="inline-flex items-center gap-1.5 text-xs font-extrabold text-lms-primary dark:text-amber-300">
+                            <span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+                            <span>مساعد البحث «سنفور»</span>
+                        </div>
+                        <span id="sanfour-status-hint" class="text-[11px] text-slate-500 dark:text-slate-400 font-bold">جاهز للبحث في الدروس والملخصات</span>
                     </div>
-                    <div class="flex items-center gap-2 text-xs font-extrabold">
-                        <span class="bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded-lg">الحضور: <span id="present-count">0</span></span>
-                        <span class="bg-rose-100 text-rose-800 px-3 py-1.5 rounded-lg">الغياب: <span id="absent-count">0</span></span>
-                        <span class="bg-amber-100 text-amber-900 px-3 py-1.5 rounded-lg">النسبة: <span id="att-rate">0%</span></span>
+                    <div class="relative">
+                        <span class="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-indigo-500 text-[20px] pointer-events-none">search</span>
+                        <input id="lesson-search-input" type="text" oninput="handleLessonSearch(this.value)" placeholder="اسأل «سنفور» (تثبيت المنصة، رفع وظيفة، استخدام منقلة...) أو ابحث في الدروس..." class="w-full h-12 pr-11 pl-10 rounded-2xl border border-indigo-500/25 bg-[#f2f3ff]/70 dark:bg-[#0e1224] text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500"/>
+                        <button type="button" id="clear-lesson-search-btn" onclick="clearLessonSearch()" class="hidden absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500">
+                            <span class="material-symbols-outlined text-[19px]">close</span>
+                        </button>
+                    </div>
+                    <!-- أزرار أسئلة سريعة لمساعد البحث «سنفور» -->
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                        <span class="text-[10px] font-extrabold text-slate-400 shrink-0">اسأل سنفور:</span>
+                        <button type="button" onclick="askSanfourQuick('تثبيت المنصة')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25 shrink-0">📲 تثبيت المنصة</button>
+                        <button type="button" onclick="askSanfourQuick('رفع وظيفة')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/25 shrink-0">📝 رفع وظيفة</button>
+                        <button type="button" onclick="askSanfourQuick('استخدام المنقلة')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/15 text-lms-primary dark:text-indigo-200 border border-indigo-500/25 shrink-0">📐 استخدام المنقلة</button>
+                        <button type="button" onclick="askSanfourQuick('تفعيل الإشعارات')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-500/15 text-purple-800 dark:text-purple-200 border border-purple-500/25 shrink-0">🔔 تفعيل الإشعارات</button>
+                        <button type="button" onclick="askSanfourQuick('تسجيل الحضور والقاعة')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 shrink-0">📹 القاعة والحضور</button>
+                    </div>
+                    <!-- بطاقة إجابة «سنفور» الذكية -->
+                    <div id="sanfour-answer-card" class="hidden p-4 rounded-2xl bg-gradient-to-l from-indigo-500/10 via-amber-500/10 to-emerald-500/10 border border-amber-400/40 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-8 h-8 rounded-xl bg-lms-navy text-amber-300 flex items-center justify-center text-base shrink-0">🤖</span>
+                                <div>
+                                    <h4 id="sanfour-answer-title" class="text-xs sm:text-sm font-extrabold text-indigo-950 dark:text-amber-300">إجابة سنفور</h4>
+                                    <span class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">مساعد منصة العاشر الذكي</span>
+                                </div>
+                            </div>
+                            <button type="button" onclick="hideSanfourAnswer()" class="text-slate-400 hover:text-rose-500 p-1" title="إغلاق">
+                                <span class="material-symbols-outlined text-[18px]">close</span>
+                            </button>
+                        </div>
+                        <div id="sanfour-answer-body" class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line"></div>
+                        <div id="sanfour-answer-actions" class="flex flex-wrap gap-2 pt-1"></div>
+                    </div>
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                        <button type="button" data-branch-pill="الكل" onclick="setLessonBranchFilter('الكل')" class="lesson-branch-pill px-3 py-1.5 rounded-full text-xs font-extrabold bg-lms-primary text-white shrink-0">الكل</button>
+                        <button type="button" data-branch-pill="علمي" onclick="setLessonBranchFilter('علمي')" class="lesson-branch-pill px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 shrink-0">🔬 العلمي</button>
+                        <button type="button" data-branch-pill="أدبي" onclick="setLessonBranchFilter('أدبي')" class="lesson-branch-pill px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 shrink-0">📖 الأدبي</button>
+                        <button type="button" onclick="filterLessons('الرياضيات')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 shrink-0">📐 رياضيات</button>
+                        <button type="button" onclick="filterLessons('الفيزياء')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 shrink-0">⚡ فيزياء</button>
+                        <button type="button" onclick="filterLessons('الكيمياء')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 shrink-0">🧪 كيمياء</button>
+                        <button type="button" onclick="filterLessons('اللغة العربية')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 shrink-0">📖 عربي</button>
                     </div>
                 </div>
 
-                <!-- تنبيه يوم العطلة الرسمية (الجمعة / السبت) -->
-                <div id="att-weekend-banner" class="hidden bg-amber-50 border-2 border-amber-300 text-amber-950 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                    <span>🏖️ تنبيه: التاريخ المختار هو يوم عطلة رسمية (الجمعة أو السبت) — يُستثنى تلقائياً من حساب الغياب وتصدير Excel التراكمي حتى لا تتأثر نسبة الحضور.</span>
-                    <button onclick="setAttToLastSchoolDay()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 rounded-lg font-extrabold">العودة لآخر يوم دوام</button>
-                </div>
+                <!-- Mobile Cards View -->
+                <div id="lessons-cards-body" class="md:hidden space-y-3"></div>
 
-                <!-- إضافة الطلاب محصورة بالمدير العام فقط -->
-                <div class="admin-only-box bg-slate-50 p-4 rounded-xl border border-slate-200">
-                    <label class="block text-xs font-extrabold text-slate-700 mb-2">👑 إضافة طالب معتمد للسجل (صلاحية المدير العام فقط):</label>
-                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
-                        <input type="text" id="new-student-name" placeholder="الاسم الثلاثي الرسمي..." class="border border-slate-300 rounded-lg p-2 bg-white">
-                        <input type="text" id="new-student-code" placeholder="الرمز (مثال: A105)" dir="ltr" class="border border-slate-300 rounded-lg p-2 bg-white text-left uppercase font-mono">
-                        <select id="new-student-branch" class="border border-slate-300 rounded-lg p-2 bg-white">
-                            <option value="علمي">علمي</option>
-                            <option value="أدبي">أدبي</option>
-                        </select>
-                        <button id="add-student-btn" onclick="addStudentManual()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg font-bold transition">+ إضافة الطالب</button>
-                    </div>
-                </div>
-
-                <div class="overflow-x-auto">
-                    <table class="w-full text-right border-collapse">
-                        <thead>
-                            <tr class="bg-slate-100 text-slate-600 text-xs">
-                                <th class="p-3">#</th>
-                                <th class="p-3">رمز الطالب</th>
-                                <th class="p-3">الاسم الثلاثي المعتمد</th>
+                <!-- Desktop Table View -->
+                <div class="hidden md:block overflow-x-auto rounded-2xl border border-indigo-500/15">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-lms-navy text-white">
+                            <tr>
+                                <th class="p-3">المادة</th>
                                 <th class="p-3">الفرع</th>
-                                <th class="p-3 text-center">الحماية (البصمة / التبديلات)</th>
-                                <th class="p-3 text-center">حضور اليوم</th>
-                                <th class="p-3 text-center">وقت الدخول</th>
-                                <th class="p-3">ملاحظة اليوم</th>
-                                <th class="p-3 text-center">حذف</th>
+                                <th class="p-3">الأستاذ</th>
+                                <th class="p-3">عنوان الدرس</th>
+                                <th class="p-3">الشرح والملاحظات</th>
+                                <th class="p-3">التاريخ</th>
+                                <th class="p-3 text-center">الملخص / الوظيفة</th>
+                                <th class="p-3 text-center">التسجيل</th>
+                                <th class="p-3 text-center">إجراءات</th>
                             </tr>
                         </thead>
-                        <tbody id="students-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                        <tbody id="lessons-table-body" class="divide-y divide-indigo-500/10"></tbody>
                     </table>
                 </div>
             </div>
         </section>
 
-        <!-- 6. لوحة تحكم المدير العام -->
-        <section id="admin-tab" class="tab-content space-y-6">
-            <div class="admin-only-box space-y-6">
-                <!-- إحصائيات سريعة -->
-                <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                        <span class="text-xs text-slate-500 font-bold">المواد الدراسية</span>
-                        <h3 id="stat-subjects" class="text-2xl font-extrabold text-purple-700 mt-1">0</h3>
+        <!-- =============================================================== -->
+        <!-- TAB 2: البرنامج الأسبوعي (schedule-tab)                         -->
+        <!-- =============================================================== -->
+        <section id="schedule-tab" class="tab-content space-y-4">
+            <div class="lms-card p-4 sm:p-5 rounded-3xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-indigo-950 dark:text-indigo-50 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                            <span>البرنامج التفاعلي الأسبوعي</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">الأحد – الخميس • 6 حصص يومياً مع استراحتين (09:30 و11:15)</p>
                     </div>
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                        <span class="text-xs text-slate-500 font-bold">الأساتذة المسجلون</span>
-                        <h3 id="stat-teachers" class="text-2xl font-extrabold text-indigo-900 mt-1">0</h3>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="schedule-branch-filter" onchange="renderWeeklySchedule()" class="rounded-xl border-indigo-500/25 bg-[#f2f3ff] dark:bg-[#0e1224] text-xs font-extrabold py-2 px-3">
+                            <option value="الكل">كل الفروع (علمي وأدبي)</option>
+                            <option value="علمي">🔬 الفرع العلمي</option>
+                            <option value="أدبي">📖 الفرع الأدبي</option>
+                        </select>
+                        <button type="button" id="schedule-my-classes-btn" onclick="toggleMyClassesFilter()" class="staff-only bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-3 py-2 rounded-xl text-xs font-extrabold transition">👨‍🏫 حصصي فقط</button>
                     </div>
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                        <span class="text-xs text-slate-500 font-bold">لابتوبات البث (H)</span>
-                        <h3 id="stat-hosts" class="text-2xl font-extrabold text-cyan-700 mt-1">3</h3>
+                </div>
+                <div id="schedule-days-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1"></div>
+            </div>
+
+            <div id="schedule-selected-day-cards" class="space-y-3"></div>
+
+            <details class="lms-card rounded-3xl overflow-hidden">
+                <summary class="cursor-pointer p-4 font-extrabold text-sm text-indigo-950 dark:text-indigo-100 flex items-center justify-between select-none">
+                    <span class="flex items-center gap-2"><span class="material-symbols-outlined text-lms-primary dark:text-indigo-300">table_view</span>نظرة عامة على جدول الأسبوع الكامل (الأحد – الخميس)</span>
+                    <span class="material-symbols-outlined">expand_more</span>
+                </summary>
+                <div class="p-3 pt-0 overflow-x-auto">
+                    <table class="w-full text-center text-xs border border-indigo-500/15 rounded-xl overflow-hidden">
+                        <thead id="schedule-full-thead"></thead>
+                        <tbody id="schedule-full-tbody" class="divide-y divide-indigo-500/10"></tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- TAB 3: سبر المعلومات المؤتمت (quiz-tab)                         -->
+        <!-- =============================================================== -->
+        <section id="quiz-tab" class="tab-content space-y-4">
+            <div class="lms-card p-5 rounded-3xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <span class="inline-flex items-center gap-1 bg-indigo-500/10 text-lms-primary dark:text-indigo-300 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full mb-1">⚡ تقييم فوري ومؤتمت</span>
+                        <h2 class="text-base sm:text-lg font-extrabold text-indigo-950 dark:text-indigo-50">سبر المعلومات المؤتمت</h2>
+                        <p id="student-quiz-note" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">اختر الإجابة الصحيحة لكل سؤال ثم اضغط «تصحيح الاختبار» لمعرفة نتيجتك فوراً.</p>
                     </div>
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                        <span class="text-xs text-slate-500 font-bold">الدروس المحضّرة</span>
-                        <h3 id="stat-lessons" class="text-2xl font-extrabold text-emerald-700 mt-1">0</h3>
+                    <div id="quiz-score-badge" class="hidden bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 px-4 py-2 rounded-2xl text-sm font-extrabold"></div>
+                </div>
+                <div class="space-y-1">
+                    <div class="flex justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        <span>تقدم الإجابة</span>
+                        <span id="quiz-progress-text">0 من 0 أسئلة</span>
                     </div>
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                        <span class="text-xs text-slate-500 font-bold">الطلاب (حضور آخر يوم دوام)</span>
-                        <h3 id="stat-students" class="text-2xl font-extrabold text-sky-700 mt-1">0</h3>
+                    <div class="w-full h-2 rounded-full bg-indigo-100 dark:bg-indigo-950 overflow-hidden">
+                        <div id="quiz-progress-bar" class="h-full bg-lms-primary rounded-full transition-all duration-300" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="quiz-questions-container" class="space-y-3"></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" onclick="submitQuiz()" class="w-full bg-lms-primary hover:bg-indigo-700 text-white py-3 rounded-2xl font-extrabold text-sm shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 transition">
+                    <span class="material-symbols-outlined text-[20px]">check_circle</span><span>تصحيح الاختبار وعرض النتيجة</span>
+                </button>
+                <button type="button" onclick="resetQuiz()" class="w-full lms-card hover:bg-indigo-50 dark:hover:bg-indigo-950/60 py-3 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 transition">
+                    <span class="material-symbols-outlined text-[20px]">replay</span><span>إعادة المحاولة وتصفير الإجابات</span>
+                </button>
+            </div>
+
+            <!-- Add New Quiz Question (Staff Only) -->
+            <details class="staff-only lms-card rounded-3xl overflow-hidden border-2 border-indigo-500/25">
+                <summary class="cursor-pointer p-4 font-extrabold text-sm text-indigo-950 dark:text-indigo-100 flex items-center justify-between select-none">
+                    <span class="flex items-center gap-2"><span class="material-symbols-outlined text-lms-primary dark:text-amber-300">add_circle</span>إضافة سؤال سبر جديد للمادة (خاص بالأساتذة والإدارة)</span>
+                    <span class="material-symbols-outlined">expand_more</span>
+                </summary>
+                <form onsubmit="addQuizQuestion(event)" class="p-4 pt-1 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-bold mb-1">المادة</label>
+                            <select id="quiz-sub" required class="w-full rounded-xl border-slate-300 text-xs py-2.5"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold mb-1">الإجابة الصحيحة</label>
+                            <select id="quiz-correct" required class="w-full rounded-xl border-slate-300 text-xs py-2.5">
+                                <option value="0">الخيار الأول (أ)</option>
+                                <option value="1">الخيار الثاني (ب)</option>
+                                <option value="2">الخيار الثالث (ج)</option>
+                                <option value="3">الخيار الرابع (د)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold mb-1">نص السؤال (يدعم معادلات LaTeX مثل $x^2$)</label>
+                        <textarea id="quiz-q" required rows="2" placeholder="اكتب نص السؤال هنا..." class="w-full rounded-xl border-slate-300 text-xs"></textarea>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input id="quiz-opt0" required type="text" placeholder="الخيار الأول (أ)" class="rounded-xl border-slate-300 text-xs py-2"/>
+                        <input id="quiz-opt1" required type="text" placeholder="الخيار الثاني (ب)" class="rounded-xl border-slate-300 text-xs py-2"/>
+                        <input id="quiz-opt2" required type="text" placeholder="الخيار الثالث (ج)" class="rounded-xl border-slate-300 text-xs py-2"/>
+                        <input id="quiz-opt3" required type="text" placeholder="الخيار الرابع (د)" class="rounded-xl border-slate-300 text-xs py-2"/>
+                    </div>
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-2xl font-extrabold text-xs transition">+ نشر السؤال للطلاب</button>
+                </form>
+            </details>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- TAB 4: تحضير الدرس اليومي (prep-tab - Staff Only)               -->
+        <!-- =============================================================== -->
+        <section id="prep-tab" class="tab-content staff-only space-y-4">
+            <div class="lms-card p-4 rounded-3xl bg-indigo-500/5 border-indigo-500/25 flex flex-wrap items-center justify-between gap-2">
+                <div class="space-y-1">
+                    <div id="prep-lock-status-text" class="text-xs font-extrabold text-indigo-950 dark:text-indigo-100">🔒 جاهز لتحضير الدرس</div>
+                    <div id="prep-teacher-label" class="text-[11px] text-slate-500 dark:text-slate-400 font-bold"></div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="prep-draft-badge" class="hidden bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold px-2.5 py-1 rounded-full"></span>
+                    <button type="button" id="clear-draft-btn" onclick="clearLessonDraft(true)" class="hidden text-xs font-extrabold text-rose-600 bg-rose-500/10 px-2.5 py-1 rounded-xl">🗑️ مسح المسودة</button>
+                </div>
+            </div>
+
+            <div class="lms-card p-3.5 rounded-2xl bg-purple-500/10 border-purple-500/25 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <span class="text-xs font-extrabold text-purple-900 dark:text-purple-200 block">📤 رفع ملخصات وملفات الدرس على Drive المدرسة</span>
+                    <span class="text-[11px] text-slate-600 dark:text-slate-300">ارفع ملفات PDF أو صور الملخصات مباشرة لتنزل تلقائياً في مجلد مادتك</span>
+                </div>
+                <a href="https://docs.google.com/forms/d/e/1FAIpQLSfL4a5TwtZkplJQQssK6SZ2JmOlKFV3FPKQyZaspkfqE4WdfQ/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer" class="bg-purple-700 hover:bg-purple-600 text-white px-3.5 py-2 rounded-xl font-extrabold text-xs transition whitespace-nowrap">📤 فتح نموذج رفع الملخصات ↗</a>
+            </div>
+
+            <form onsubmit="saveLesson(event)" class="lms-card p-5 rounded-3xl space-y-3.5">
+                <h2 class="text-base font-extrabold text-indigo-950 dark:text-indigo-50 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-lms-primary dark:text-amber-300">edit_note</span>
+                    <span>إعداد وتجهيز كراس الدرس اليومي</span>
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold mb-1">المادة الدراسية</label>
+                        <select id="prep-subject" required onchange="saveLessonDraft()" class="w-full rounded-xl border-slate-300 text-xs py-2.5"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold mb-1">الفرع / الشعبة</label>
+                        <select id="prep-branch" required onchange="saveLessonDraft()" class="w-full rounded-xl border-slate-300 text-xs py-2.5">
+                            <option value="علمي">🔬 علمي</option>
+                            <option value="أدبي">📖 أدبي</option>
+                            <option value="علمي وأدبي">🎓 علمي وأدبي (مشترك)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold mb-1">تاريخ الحصة</label>
+                        <input id="prep-date" required type="date" onchange="saveLessonDraft()" class="w-full rounded-xl border-slate-300 text-xs py-2.5"/>
                     </div>
                 </div>
 
-                <!-- محرر البرنامج التفاعلي الأسبوعي -->
-                <div class="bg-white rounded-2xl shadow-sm border-2 border-indigo-200 p-6 space-y-4">
-                    <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
-                        <div>
-                            <h3 class="text-lg font-extrabold text-indigo-950">📅 إدارة البرنامج التفاعلي الأسبوعي (الأحد – الخميس • 6 حصص + استراحتان)</h3>
-                            <p class="text-xs text-slate-500">اختر اليوم ثم حدد المادة والأستاذ والفرع لكل حصة (أو اختر "حصة فراغ") واضغط حفظ لتعميمه سحابياً</p>
+                <div>
+                    <label class="block text-xs font-bold mb-1">عنوان الدرس الرسمي</label>
+                    <input id="prep-title" required type="text" oninput="saveLessonDraft()" placeholder="مثال: حل المعادلات من الدرجة الثانية" class="w-full rounded-xl border-slate-300 text-xs py-2.5"/>
+                </div>
+
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="text-xs font-bold">الشرح والملاحظات والوظيفة (يدعم LaTeX / MathJax)</label>
+                        <div class="flex flex-wrap gap-1">
+                            <button type="button" onclick="insertMath('$\\sqrt{x}$')" class="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 text-[11px] font-bold">√ جذر</button>
+                            <button type="button" onclick="insertMath('$\\frac{a}{b}$')" class="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 text-[11px] font-bold">a/b كسر</button>
+                            <button type="button" onclick="insertMath('$x^2$')" class="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 text-[11px] font-bold">x² أس</button>
+                            <button type="button" onclick="insertMath('$\\Delta = b^2 - 4ac$')" class="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 text-[11px] font-bold">Δ المميز</button>
+                            <button type="button" onclick="insertMath('$\\sum_{i=1}^{n}$')" class="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 text-[11px] font-bold">∑ مجموع</button>
                         </div>
-                        <select id="admin-edit-day-select" onchange="isScheduleEditorDirty = false; renderAdminScheduleEditor()" class="border-2 border-indigo-400 rounded-xl px-4 py-2 bg-indigo-50 font-extrabold text-indigo-950 text-sm">
-                            <option value="0">يوم الأحد</option>
-                            <option value="1">يوم الاثنين</option>
-                            <option value="2">يوم الثلاثاء</option>
-                            <option value="3">يوم الأربعاء</option>
-                            <option value="4">يوم الخميس</option>
-                        </select>
                     </div>
+                    <textarea id="prep-notes" required rows="4" oninput="saveLessonDraft()" placeholder="اكتب ملخص الدرس، أرقام التمارين المطلوبة، أو الملاحظات..." class="w-full rounded-xl border-slate-300 text-xs"></textarea>
+                </div>
 
-                    <div id="admin-schedule-editor-rows" oninput="isScheduleEditorDirty = true" onchange="isScheduleEditorDirty = true" class="space-y-2.5"></div>
-
-                    <div class="flex flex-wrap justify-between items-center gap-3 pt-3 border-t">
-                        <span class="text-xs text-slate-500">⏰ الدوام من 08:00 ص إلى 01:00 ظ • الاستراحة الأولى (09:30 – 09:45) • الاستراحة الثانية (11:15 – 11:30)</span>
-                        <button id="save-schedule-btn" onclick="saveAdminDaySchedule()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-extrabold text-sm shadow transition">💾 حفظ وتعميم برنامج هذا اليوم في السحابة</button>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold mb-1">📄 رابط ملخص / وظيفة PDF (Google Drive • اختياري)</label>
+                        <input id="prep-pdf" type="url" dir="ltr" oninput="saveLessonDraft()" placeholder="https://drive.google.com/file/d/..." class="w-full rounded-xl border-slate-300 text-xs py-2.5"/>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold mb-1">🎬 رابط تسجيل الدرس (Drive أو YouTube • اختياري)</label>
+                        <input id="prep-video" type="url" dir="ltr" oninput="saveLessonDraft()" placeholder="https://drive.google.com/... أو https://youtu.be/..." class="w-full rounded-xl border-slate-300 text-xs py-2.5"/>
                     </div>
                 </div>
 
-                <!-- إدارة مواد المنهاج ومجلدات الـ Drive -->
-                <div class="bg-white rounded-2xl shadow-sm border-2 border-purple-200 p-6 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                        <div>
-                            <h3 class="text-lg font-extrabold text-indigo-950">📚 إدارة مواد المنهاج ومجلدات الـ Drive (صلاحية المدير العام)</h3>
-                            <p class="text-xs text-slate-500">يمكنك إضافة مادة جديدة للمنهاج، تحديد رابط مجلد Google Drive الخاص بملخصاتها، أو حذف أي مادة</p>
-                        </div>
-                        <span class="bg-purple-100 text-purple-900 text-xs px-3 py-1 rounded-full font-bold">تحديث فوري للمنهاج</span>
+                <button type="submit" class="w-full bg-lms-primary hover:bg-indigo-700 text-white py-3 rounded-2xl font-extrabold text-sm shadow-lg shadow-indigo-500/20 transition">💾 حفظ تحضير الدرس وتعميمه للطلاب</button>
+            </form>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- TAB 5: سجل الحضور (attendance-tab - Broadcaster & Staff)        -->
+        <!-- =============================================================== -->
+        <section id="attendance-tab" class="tab-content broadcaster-or-staff space-y-4">
+            <div class="lms-card p-4 rounded-3xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <input id="att-date-picker" type="date" onchange="renderStudents()" class="rounded-xl border-indigo-500/25 text-xs font-extrabold py-2 px-3"/>
+                        <span id="att-day-name-badge" class="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold px-3 py-1 rounded-full"></span>
                     </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="setAttDateOffset(0)" class="px-3 py-1.5 rounded-xl bg-lms-primary text-white text-xs font-bold">اليوم</button>
+                        <button type="button" onclick="setAttDateOffset(-1)" class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 text-xs font-bold">أمس</button>
+                        <button type="button" onclick="setAttToLastSchoolDay()" class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 text-xs font-bold">آخر يوم دوام</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" onclick="exportDailyAttendanceCSV()" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white py-2.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+                        <span class="material-symbols-outlined text-[18px]">download</span><span>تصدير Excel لليوم 📊</span>
+                    </button>
+                    <button type="button" onclick="exportMonthlyAttendanceCSV()" class="w-full bg-lms-primary hover:bg-indigo-700 text-white py-2.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+                        <span class="material-symbols-outlined text-[18px]">summarize</span><span>التقرير التراكمي — أيام الدوام فقط 📑</span>
+                    </button>
+                </div>
+            </div>
 
-                    <form onsubmit="addSubjectByAdmin(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs bg-purple-50/60 p-3.5 rounded-xl border border-purple-200">
-                        <input type="text" id="new-sub-name" required placeholder="اسم المادة الجديدة (مثال: التربية الدينية)" class="border border-slate-300 rounded-lg p-2.5 bg-white font-bold">
-                        <select id="new-sub-icon" class="border border-slate-300 rounded-lg p-2.5 bg-white font-bold">
-                            <option value="📘">📘 كتاب أزرق</option>
-                            <option value="🕌">🕌 تربية دينية</option>
-                            <option value="📐">📐 رياضيات / هندسة</option>
-                            <option value="⚡">⚡ فيزياء / كهرباء</option>
-                            <option value="🧪">🧪 كيمياء / مخبر</option>
-                            <option value="🧬">🧬 علوم / أحياء</option>
-                            <option value="📖">📖 لغة عربية / أدب</option>
-                            <option value="🌐">🌐 لغات أجنبية</option>
-                            <option value="💻">💻 معلوماتية / برمجة</option>
-                            <option value="🏛️">🏛️ تاريخ / حضارة</option>
-                            <option value="🌍">🌍 جغرافيا / علوم أرض</option>
-                            <option value="💡">💡 فلسفة / منطق</option>
-                            <option value="🎨">🎨 فنون / نشاط</option>
-                        </select>
-                        <input type="url" id="new-sub-drive" dir="ltr" placeholder="رابط مجلد Drive للمادة (اختياري)..." class="border border-slate-300 rounded-lg p-2.5 bg-white text-left font-mono">
-                        <button type="submit" class="bg-purple-700 hover:bg-purple-600 text-white font-extrabold py-2.5 px-4 rounded-lg shadow transition">
-                            ➕ إضافة المادة للمنهاج
-                        </button>
-                    </form>
+            <div id="att-weekend-banner" class="hidden p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-900 dark:text-amber-200 font-bold">
+                🏖️ يوم عطلة رسمية (الجمعة أو السبت) — مُستثنى تلقائياً من حساب الغياب وتصدير Excel.
+            </div>
 
+            <div class="grid grid-cols-3 gap-2.5">
+                <div class="lms-card p-3.5 rounded-2xl text-center">
+                    <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 block">✅ الحضور</span>
+                    <strong id="present-count" class="text-xl font-extrabold text-indigo-950 dark:text-white">0</strong>
+                </div>
+                <div class="lms-card p-3.5 rounded-2xl text-center">
+                    <span class="text-[11px] font-bold text-rose-600 dark:text-rose-400 block">❌ الغياب</span>
+                    <strong id="absent-count" class="text-xl font-extrabold text-indigo-950 dark:text-white">0</strong>
+                </div>
+                <div class="lms-card p-3.5 rounded-2xl text-center">
+                    <span class="text-[11px] font-bold text-amber-700 dark:text-amber-300 block">📊 النسبة</span>
+                    <strong id="att-rate" class="text-xl font-extrabold text-indigo-950 dark:text-white">—</strong>
+                </div>
+            </div>
+
+            <!-- Add Student Quick Card (Admin Only) -->
+            <div class="admin-only lms-card p-4 rounded-3xl space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-extrabold text-sm flex items-center gap-1.5"><span class="material-symbols-outlined text-lms-primary dark:text-indigo-300 text-[20px]">person_add</span>إضافة طالب جديد وسريع</h3>
+                    <span class="text-[10px] bg-indigo-500/10 text-lms-primary dark:text-indigo-300 px-2.5 py-0.5 rounded-full font-extrabold">إدارة فقط</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input id="new-student-name" type="text" placeholder="الاسم الثلاثي الرسمي" class="rounded-xl border-slate-300 text-xs py-2.5"/>
+                    <input id="new-student-code" type="text" dir="ltr" placeholder="كود الطالب (مثال: A105)" class="rounded-xl border-slate-300 text-xs py-2.5 font-mono"/>
+                    <select id="new-student-branch" class="rounded-xl border-slate-300 text-xs py-2.5">
+                        <option value="علمي">🔬 علمي</option>
+                        <option value="أدبي">📖 أدبي</option>
+                    </select>
+                </div>
+                <button type="button" id="add-student-btn" onclick="addStudentManual()" class="w-full bg-lms-primary hover:bg-indigo-700 text-white py-2.5 rounded-2xl text-xs font-extrabold transition">+ إضافة الطالب إلى السجل</button>
+            </div>
+
+            <!-- Search Students + List -->
+            <div class="space-y-3">
+                <div class="relative">
+                    <span class="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-[19px]">search</span>
+                    <input id="att-student-search" type="text" oninput="renderStudents()" placeholder="بحث سريع في قائمة الطلاب بالاسم أو الرمز (A...)..." class="w-full h-11 pr-10 pl-4 rounded-2xl border border-indigo-500/20 bg-white dark:bg-[#161b33] text-xs"/>
+                </div>
+
+                <!-- Mobile Student Cards -->
+                <div id="students-cards-body" class="md:hidden space-y-2.5"></div>
+
+                <!-- Desktop Student Table -->
+                <div class="hidden md:block lms-card rounded-3xl overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full text-right text-xs border-collapse">
-                            <thead>
-                                <tr class="bg-slate-100 text-slate-600">
-                                    <th class="p-2.5">#</th>
-                                    <th class="p-2.5">الأيقونة والمادة</th>
-                                    <th class="p-2.5">رابط مجلد الـ Drive الخاص بالمادة والوظائف</th>
-                                    <th class="p-2.5 text-center">عدد الدروس</th>
-                                    <th class="p-2.5 text-center">إدارة / حذف المادة</th>
+                        <table class="w-full text-right text-xs">
+                            <thead class="bg-lms-navy text-white">
+                                <tr>
+                                    <th class="p-3">#</th>
+                                    <th class="p-3">الرمز</th>
+                                    <th class="p-3">الاسم الثلاثي</th>
+                                    <th class="p-3">الفرع</th>
+                                    <th class="p-3 text-center">الأمان والجهاز</th>
+                                    <th class="p-3 text-center">الحضور</th>
+                                    <th class="p-3 text-center">وقت الدخول</th>
+                                    <th class="p-3">ملاحظات</th>
+                                    <th class="p-3 text-center">حذف</th>
                                 </tr>
                             </thead>
-                            <tbody id="admin-subjects-tbody" class="divide-y"></tbody>
+                            <tbody id="students-table-body" class="divide-y divide-indigo-500/10"></tbody>
                         </table>
                     </div>
                 </div>
+            </div>
+        </section>
 
-                <!-- إدارة حسابات لابتوبات البث (H1, H2, H3) -->
-                <div class="bg-white rounded-2xl shadow-sm border-2 border-cyan-200 p-6 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-                        <div>
-                            <h3 class="text-lg font-extrabold text-cyan-950">💻 حسابات لابتوبات البث المباشر المخفية (رموز H المستقلة)</h3>
-                            <p class="text-xs text-slate-500">يتم الدخول إليها بكتابة الرمز (مثل H1) في خانة رمز الطالب فتفتح خانة كلمة السر تلقائياً</p>
-                        </div>
-                        <form onsubmit="addBroadcastLaptop(event)" class="flex flex-wrap gap-1.5 text-xs">
-                            <input type="text" id="new-host-code" required placeholder="الرمز (مثال: H4)" dir="ltr" class="border rounded-lg px-2.5 py-1.5 w-28 text-left uppercase font-mono bg-slate-50">
-                            <input type="text" id="new-host-name" required placeholder="اسم جهاز البث..." class="border rounded-lg px-2.5 py-1.5 bg-slate-50">
-                            <input type="text" id="new-host-pin" required placeholder="كلمة السر" class="border rounded-lg px-2.5 py-1.5 w-24 bg-slate-50">
-                            <button type="submit" class="bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-bold">+ إضافة لابتوب</button>
-                        </form>
+        <!-- =============================================================== -->
+        <!-- TAB 6: مركز التنبيهات الذكي (notifications-tab)                 -->
+        <!-- =============================================================== -->
+        <section id="notifications-tab" class="tab-content space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-base sm:text-lg font-extrabold text-indigo-950 dark:text-indigo-50 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-lms-primary dark:text-amber-300">notifications_active</span>
+                    <span>مركز التنبيهات والتحديثات</span>
+                </h2>
+                <button type="button" onclick="markAllNotificationsRead(false)" class="text-xs font-extrabold text-lms-primary dark:text-amber-300 hover:underline">تحديد الكل كمقروء</button>
+            </div>
+
+            <div id="notif-push-card" class="lms-card p-4 rounded-3xl flex items-center justify-between gap-3 border-indigo-500/25">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-lms-navy text-amber-300 flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[20px]">notifications_active</span>
                     </div>
-
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-right text-xs border-collapse">
-                            <thead>
-                                <tr class="bg-cyan-50 text-cyan-950">
-                                    <th class="p-2.5">رمز اللابتوب</th>
-                                    <th class="p-2.5">اسم لابتوب البث / القاعة</th>
-                                    <th class="p-2.5">كلمة السر (وتعديلها)</th>
-                                    <th class="p-2.5 text-center">حماية بصمة اللابتوب</th>
-                                    <th class="p-2.5 text-center">آخر تواجد</th>
-                                    <th class="p-2.5 text-center">حذف</th>
-                                </tr>
-                            </thead>
-                            <tbody id="hosts-list-body" class="divide-y"></tbody>
-                        </table>
+                    <div>
+                        <h4 class="font-extrabold text-xs sm:text-sm">تنبيهات المتصفح والصوت</h4>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">إشعار فوري حتى عند إغلاق التطبيق (Web Push) عند رفع درس أو سبر أو تحديث القاعة</p>
                     </div>
                 </div>
+                <button type="button" id="notif-toggle-btn" onclick="toggleDeviceNotifications()" class="shrink-0 bg-lms-primary text-white px-3.5 py-2 rounded-xl text-xs font-extrabold">تفعيل</button>
+            </div>
 
-                <!-- إعدادات الربط السحابي -->
-                <div class="bg-white rounded-2xl shadow-sm border-2 border-indigo-200 p-6 space-y-4">
-                    <div class="flex items-center justify-between border-b pb-2">
-                        <h3 class="text-lg font-extrabold text-indigo-950">☁️ إعدادات الربط السحابي (حصرية للمدير العام فقط)</h3>
-                        <span class="bg-rose-100 text-rose-800 text-xs px-2.5 py-0.5 rounded-full font-bold">🔒 محمية ضد المسح العشوائي</span>
+            <div id="notifications-list" class="space-y-2.5"></div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- TAB 7: لوحة المدير العام (admin-tab - Admin Only)               -->
+        <!-- =============================================================== -->
+        <section id="admin-tab" class="tab-content admin-only space-y-4">
+            <!-- Admin KPIs -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div class="lms-card p-3.5 rounded-2xl text-center">
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400 block">المواد</span>
+                    <strong id="stat-subjects" class="text-xl font-extrabold text-lms-primary dark:text-indigo-300">0</strong>
+                </div>
+                <div class="lms-card p-3.5 rounded-2xl text-center">
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400 block">الأساتذة</span>
+                    <strong id="stat-teachers" class="text-xl font-extrabold text-amber-600 dark:text-amber-300">0</strong>
+                </div>
+                <div class="lms-card p-3.5 rounded-2xl text-center">
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400 block">لابتوبات البث</span>
+                    <strong id="stat-hosts" class="text-xl font-extrabold text-cyan-600 dark:text-cyan-300">0</strong>
+                </div>
+                <div class="lms-card p-3.5 rounded-2xl text-center">
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400 block">الدروس</span>
+                    <strong id="stat-lessons" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-300">0</strong>
+                </div>
+                <div class="col-span-2 sm:col-span-1 lms-hero text-white p-3.5 rounded-2xl text-center">
+                    <span class="text-[11px] text-indigo-200 block">الطلاب والحضور</span>
+                    <strong id="stat-students" class="text-sm font-extrabold text-amber-300">0</strong>
+                </div>
+            </div>
+
+            <!-- Weekly Schedule Editor -->
+            <div class="lms-card p-4 sm:p-5 rounded-3xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-extrabold text-sm flex items-center gap-2"><span class="material-symbols-outlined text-lms-primary dark:text-indigo-300">edit_calendar</span>محرر البرنامج الأسبوعي (علمي وأدبي منفصلان)</h3>
+                    <select id="admin-edit-day-select" class="rounded-xl border-indigo-500/25 text-xs font-extrabold py-2 px-3">
+                        <option value="0">الأحد</option>
+                        <option value="1">الاثنين</option>
+                        <option value="2">الثلاثاء</option>
+                        <option value="3">الأربعاء</option>
+                        <option value="4">الخميس</option>
+                    </select>
+                </div>
+                <div id="admin-schedule-editor-rows" class="space-y-2.5"></div>
+                <button type="button" id="save-schedule-btn" onclick="saveAdminDaySchedule()" class="w-full bg-lms-primary hover:bg-indigo-700 text-white py-3 rounded-2xl text-xs font-extrabold transition">💾 حفظ وتعميم برنامج هذا اليوم في السحابة</button>
+            </div>
+
+            <!-- Subjects & Drive Manager -->
+            <div class="lms-card p-4 sm:p-5 rounded-3xl space-y-3">
+                <h3 class="font-extrabold text-sm flex items-center gap-2"><span class="material-symbols-outlined text-lms-primary dark:text-indigo-300">menu_book</span>إدارة المواد ومجلدات Google Drive</h3>
+                <form onsubmit="addSubjectByAdmin(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <input id="new-sub-name" required type="text" placeholder="اسم المادة" class="rounded-xl border-slate-300 text-xs py-2"/>
+                    <select id="new-sub-icon" class="rounded-xl border-slate-300 text-xs py-2">
+                        <option value="📘">📘 كتاب</option><option value="📐">📐 رياضيات</option><option value="⚡">⚡ فيزياء</option>
+                        <option value="🧪">🧪 كيمياء</option><option value="🧬">🧬 أحياء</option><option value="📖">📖 لغة</option>
+                        <option value="💻">💻 معلوماتية</option><option value="🌍">🌍 جغرافيا</option><option value="🏛️">🏛️ تاريخ</option>
+                    </select>
+                    <input id="new-sub-drive" type="url" dir="ltr" placeholder="رابط Drive (اختياري)" class="rounded-xl border-slate-300 text-xs py-2"/>
+                    <button type="submit" class="bg-emerald-600 text-white rounded-xl text-xs font-extrabold py-2">+ إضافة مادة</button>
+                </form>
+                <div class="overflow-x-auto rounded-2xl border border-indigo-500/15">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-indigo-50 dark:bg-indigo-950/70">
+                            <tr><th class="p-2.5">#</th><th class="p-2.5">المادة</th><th class="p-2.5">مجلد Drive</th><th class="p-2.5 text-center">الدروس</th><th class="p-2.5 text-center">حذف</th></tr>
+                        </thead>
+                        <tbody id="admin-subjects-tbody" class="divide-y divide-indigo-500/10"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Broadcast Laptops (H) Manager -->
+            <div class="lms-card p-4 sm:p-5 rounded-3xl space-y-3">
+                <h3 class="font-extrabold text-sm flex items-center gap-2"><span class="material-symbols-outlined text-cyan-600">laptop_mac</span>إدارة لابتوبات البث المخفية (رموز H)</h3>
+                <form onsubmit="addBroadcastLaptop(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <input id="new-host-code" required type="text" dir="ltr" placeholder="الرمز (مثال: H1)" class="rounded-xl border-slate-300 text-xs py-2 font-mono"/>
+                    <input id="new-host-name" required type="text" placeholder="اسم القاعة / اللابتوب" class="rounded-xl border-slate-300 text-xs py-2"/>
+                    <input id="new-host-pin" required type="text" dir="ltr" placeholder="كلمة السر" class="rounded-xl border-slate-300 text-xs py-2"/>
+                    <button type="submit" class="bg-cyan-600 text-white rounded-xl text-xs font-extrabold py-2">+ إضافة لابتوب بث</button>
+                </form>
+                <div class="overflow-x-auto rounded-2xl border border-indigo-500/15">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-indigo-50 dark:bg-indigo-950/70">
+                            <tr><th class="p-2.5">الرمز</th><th class="p-2.5">الاسم</th><th class="p-2.5">كلمة السر</th><th class="p-2.5 text-center">الجهاز</th><th class="p-2.5 text-center">آخر ظهور</th><th class="p-2.5 text-center">حذف</th></tr>
+                        </thead>
+                        <tbody id="hosts-list-body" class="divide-y divide-indigo-500/10"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Teachers Manager -->
+            <div class="lms-card p-4 sm:p-5 rounded-3xl space-y-3">
+                <h3 class="font-extrabold text-sm flex items-center gap-2"><span class="material-symbols-outlined text-amber-600">school</span>إدارة حسابات الأساتذة</h3>
+                <form onsubmit="addTeacherAccount(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <input id="new-t-name" required type="text" placeholder="اسم الأستاذ الكامل" class="rounded-xl border-slate-300 text-xs py-2"/>
+                    <select id="new-t-subject" required class="rounded-xl border-slate-300 text-xs py-2"></select>
+                    <input id="new-t-pin" required type="text" dir="ltr" placeholder="الرمز السري (PIN)" class="rounded-xl border-slate-300 text-xs py-2"/>
+                    <button type="submit" class="bg-lms-primary text-white rounded-xl text-xs font-extrabold py-2">+ إضافة أستاذ</button>
+                </form>
+                <div class="overflow-x-auto rounded-2xl border border-indigo-500/15">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-indigo-50 dark:bg-indigo-950/70">
+                            <tr><th class="p-2">الأستاذ</th><th class="p-2">المادة</th><th class="p-2">الرمز السري</th><th class="p-2 text-center">الجهاز</th><th class="p-2 text-center">الدروس</th><th class="p-2 text-center">حذف</th></tr>
+                        </thead>
+                        <tbody id="teachers-list-body" class="divide-y divide-indigo-500/10"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Admin Broadcast Web Push Card -->
+            <div class="lms-card p-4 sm:p-5 rounded-3xl space-y-3 border-2 border-amber-400/35">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-extrabold text-sm flex items-center gap-2">
+                        <span class="material-symbols-outlined text-amber-500">campaign</span>
+                        <span>إرسال إشعار فوري للجميع (Admin Broadcast — Web Push)</span>
+                    </h3>
+                    <span class="text-[10px] bg-amber-500/15 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 rounded-full font-extrabold">يصل حتى عند إغلاق التطبيق</span>
+                </div>
+                <form onsubmit="sendAdminBroadcast(event)" class="space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input id="broadcast-title" required type="text" maxlength="100" placeholder="عنوان الإشعار (مثال: تنبيه هام للطلاب)" class="sm:col-span-2 rounded-xl border-slate-300 text-xs py-2.5"/>
+                        <select id="broadcast-branch" class="rounded-xl border-slate-300 text-xs py-2.5 font-bold">
+                            <option value="الكل">كل الفروع (علمي + أدبي)</option>
+                            <option value="علمي">🔬 الفرع العلمي فقط</option>
+                            <option value="أدبي">📖 الفرع الأدبي فقط</option>
+                        </select>
                     </div>
+                    <textarea id="broadcast-body" required rows="2" maxlength="300" placeholder="نص التنبيه الذي سيظهر على شاشة هواتف الطلاب..." class="w-full rounded-xl border-slate-300 text-xs"></textarea>
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="cloud-url" dir="ltr" class="flex-grow border border-indigo-300 rounded-lg p-2.5 bg-slate-50 text-left text-xs font-mono">
-                        <button onclick="saveCloudUrl()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg font-bold text-xs whitespace-nowrap shadow">🔄 حفظ الرابط وتحديث السحابة</button>
-                        <button onclick="resetCloudUrlToDefault()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2.5 rounded-lg font-bold text-xs whitespace-nowrap">استعادة الرابط الأصلي</button>
-                        <button onclick="syncToCloud(true)" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-bold text-xs whitespace-nowrap shadow">⬆️ رفع البيانات يدوياً</button>
+                        <select id="broadcast-tab" class="sm:w-56 rounded-xl border-slate-300 text-xs py-2 font-bold">
+                            <option value="subjects-tab">الفتح على: القاعة والدروس</option>
+                            <option value="schedule-tab">الفتح على: البرنامج الأسبوعي</option>
+                            <option value="quiz-tab">الفتح على: سبر المعلومات</option>
+                        </select>
+                        <button type="submit" id="broadcast-send-btn" class="flex-1 bg-amber-500 hover:bg-amber-400 text-indigo-950 py-2.5 rounded-2xl text-xs font-extrabold transition">📣 إرسال الإشعار الفوري الآن</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Admin Security & Cloud URL -->
+            <div class="lms-card p-4 sm:p-5 rounded-3xl space-y-3">
+                <h3 class="font-extrabold text-sm flex items-center gap-2"><span class="material-symbols-outlined text-rose-600">security</span>أمان المدير العام والمزامنة السحابية</h3>
+                <div class="p-3 rounded-2xl bg-indigo-500/5 border border-indigo-500/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span id="admin-device-status" class="font-bold">جاري التحقق...</span>
+                    <button type="button" onclick="resetAdminDeviceLock()" class="bg-amber-500/20 text-amber-900 dark:text-amber-300 px-3 py-1.5 rounded-xl font-extrabold">🔓 فك قفل جهاز المدير</button>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input id="new-admin-pin" type="password" dir="ltr" placeholder="رمز المدير الجديد (Master PIN)" class="flex-1 rounded-xl border-slate-300 text-xs py-2"/>
+                    <button type="button" onclick="updateAdminPin()" class="bg-rose-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold">🔒 تحديث رمز المدير</button>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input id="cloud-url" type="url" dir="ltr" placeholder="رابط Google Apps Script" class="flex-1 rounded-xl border-slate-300 text-xs py-2 font-mono"/>
+                    <button type="button" onclick="saveCloudUrl()" class="bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold">حفظ واختبار</button>
+                    <button type="button" onclick="resetCloudUrlToDefault()" class="bg-slate-200 dark:bg-slate-800 px-3 py-2 rounded-xl text-xs font-bold">الافتراضي</button>
+                    <button type="button" onclick="syncToCloud(true)" class="bg-lms-primary text-white px-3 py-2 rounded-xl text-xs font-extrabold">⬆️ مزامنة يدوية</button>
+                </div>
+                <div class="pt-2 border-t border-indigo-500/15 space-y-1.5">
+                    <label class="block text-[11px] font-extrabold text-indigo-900 dark:text-indigo-200">⚡ رابط Cloudflare Worker الوسيط (اختياري — للتسريع وإشعارات الخلفية مع رجوع تلقائي لـ Code.gs):</label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input id="worker-url" type="url" dir="ltr" placeholder="https://edu-platform-proxy.yourname.workers.dev" class="flex-1 rounded-xl border-slate-300 text-xs py-2 font-mono"/>
+                        <button type="button" onclick="saveWorkerUrl()" class="bg-lms-primary text-white px-4 py-2 rounded-xl text-xs font-extrabold">حفظ Worker</button>
+                        <button type="button" onclick="clearWorkerUrl()" class="bg-slate-200 dark:bg-slate-800 px-3 py-2 rounded-xl text-xs font-bold">تعطيل</button>
                     </div>
                 </div>
+            </div>
 
-                <!-- إدارة الأساتذة وسجل النشاط -->
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
-                        <h3 class="text-lg font-extrabold text-indigo-950 border-b pb-2">👨‍🏫 إدارة الأساتذة وحماية أجهزتهم (موبايل واحد لكل أستاذ)</h3>
-                        <form onsubmit="addTeacherAccount(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                            <input type="text" id="new-t-name" required placeholder="اسم الأستاذ (مثال: أ. مناف)" class="border rounded-lg p-2 bg-slate-50">
-                            <select id="new-t-subject" class="border rounded-lg p-2 bg-slate-50"></select>
-                            <div class="flex gap-1">
-                                <input type="text" id="new-t-pin" required placeholder="الرمز السري" class="border rounded-lg p-2 bg-slate-50 w-full">
-                                <button type="submit" class="bg-indigo-600 text-white px-3 py-2 rounded-lg font-bold whitespace-nowrap">+ إضافة</button>
-                            </div>
-                        </form>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-right text-xs border-collapse">
-                                <thead>
-                                    <tr class="bg-slate-100 text-slate-600">
-                                        <th class="p-2">اسم الأستاذ</th>
-                                        <th class="p-2">المادة</th>
-                                        <th class="p-2">الرمز السري</th>
-                                        <th class="p-2 text-center">حماية الجهاز</th>
-                                        <th class="p-2 text-center">دروسه</th>
-                                        <th class="p-2 text-center">حذف</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="teachers-list-body" class="divide-y"></tbody>
-                            </table>
-                        </div>
-                        <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5 space-y-3 text-xs">
-                            <div class="flex flex-wrap justify-between items-center gap-2 border-b border-rose-200 pb-2.5">
-                                <div>
-                                    <span class="font-extrabold text-rose-950 block">🛡️ حماية حساب المدير العام ببصمة الجهاز:</span>
-                                    <span id="admin-device-status" class="text-[11px] text-rose-800">🔒 مرتبط بجهازك الحالي فقط</span>
-                                </div>
-                                <button onclick="resetAdminDeviceLock()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 rounded-lg font-bold shadow-sm">🔓 فك ارتباط جهاز المدير</button>
-                            </div>
-                            <div class="flex flex-wrap justify-between items-center gap-2">
-                                <span class="font-bold text-rose-900">🔑 تغيير رمز المدير العام:</span>
-                                <div class="flex gap-1">
-                                    <input type="password" id="new-admin-pin" placeholder="أدخل رمز مدير جديد..." class="border rounded px-2 py-1 bg-white">
-                                    <button onclick="updateAdminPin()" class="bg-rose-700 text-white px-3 py-1 rounded font-bold">حفظ الرمز الجديد</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
-                        <div class="flex justify-between items-center border-b pb-2">
-                            <h3 class="text-lg font-extrabold text-indigo-950">📋 سجل النشاط والتنبيهات الأمنية (آخر 50 حركة)</h3>
-                            <button onclick="clearTeacherLogs()" class="text-xs text-rose-600 font-bold hover:underline">مسح السجل</button>
-                        </div>
-                        <div class="overflow-y-auto max-h-96">
-                            <table class="w-full text-right text-xs border-collapse">
-                                <thead>
-                                    <tr class="bg-slate-100 text-slate-600">
-                                        <th class="p-2.5">الحساب</th>
-                                        <th class="p-2.5">النشاط / الحالة الأمنية</th>
-                                        <th class="p-2.5">الوقت والتاريخ</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="teacher-logs-body" class="divide-y"></tbody>
-                            </table>
-                        </div>
-                    </div>
+            <!-- Audit Logs -->
+            <div class="lms-card p-4 sm:p-5 rounded-3xl space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-extrabold text-sm flex items-center gap-2"><span class="material-symbols-outlined text-lms-primary dark:text-indigo-300">history</span>سجل التدقيق الأمني والنشاط</h3>
+                    <button type="button" onclick="clearTeacherLogs()" class="text-xs font-extrabold text-rose-600 hover:underline">تفريغ السجل</button>
+                </div>
+                <div class="overflow-x-auto max-h-72 rounded-2xl border border-indigo-500/15">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-indigo-50 dark:bg-indigo-950/70 sticky top-0">
+                            <tr><th class="p-2.5">الفاعل</th><th class="p-2.5">النشاط</th><th class="p-2.5">الوقت</th></tr>
+                        </thead>
+                        <tbody id="teacher-logs-body" class="divide-y divide-indigo-500/10"></tbody>
+                    </table>
                 </div>
             </div>
         </section>
     </main>
 
-    <!-- نافذة مشغل الفيديو المدمج -->
-    <div id="video-player-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center z-50 p-4">
-        <div class="bg-slate-900 rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl border border-slate-700">
-            <div class="flex justify-between items-center px-5 py-3.5 bg-slate-950 text-white border-b border-slate-800">
-                <h3 id="video-modal-title" class="text-sm md:text-base font-extrabold text-indigo-300 truncate">🎬 مشاهدة الدرس المسجل</h3>
-                <div class="flex items-center gap-3">
-                    <a id="video-external-link" href="#" target="_blank" class="text-xs bg-indigo-600 hover:bg-indigo-500 px-3 py-1 rounded-lg font-bold">فتح في نافذة خارجية ↗</a>
-                    <button onclick="closeVideoPlayer()" class="text-slate-400 hover:text-white font-bold text-2xl leading-none">&times;</button>
-                </div>
+    <!-- =============================================================== -->
+    <!-- FLOATING BOTTOM SPOTLIGHT PILL NAVIGATION (Mobile-First)        -->
+    <!-- =============================================================== -->
+    <div class="fixed bottom-3.5 inset-x-0 z-40 px-3 pointer-events-none md:hidden">
+        <nav id="bottom-spotlight-nav" class="nav-spotlight-pill max-w-md mx-auto h-[66px] grid items-center px-1 pointer-events-auto">
+            <div id="spotlight-indicator" class="spotlight-indicator" style="right: 0%; width: 25%;">
+                <div class="spotlight-bar"></div>
+                <div class="spotlight-beam"></div>
             </div>
-            <div class="aspect-video w-full bg-black flex items-center justify-center" id="video-iframe-container"></div>
-        </div>
+        </nav>
     </div>
 
-    <!-- نافذة إرشاد التثبيت اليدوي على الشاشة الرئيسية -->
-    <div id="pwa-guide-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border-t-4 border-emerald-600">
-            <div class="flex justify-between items-center border-b pb-2">
-                <div class="flex items-center gap-2">
-                    <img id="modal-app-icon" src="" alt="أيقونة" class="w-8 h-8 rounded-lg shadow">
-                    <h3 class="text-lg font-extrabold text-indigo-950">تثبيت المنصة على شاشة الهاتف</h3>
-                </div>
-                <button onclick="closePwaGuideModal()" class="text-slate-400 hover:text-slate-600 font-bold text-xl">&times;</button>
-            </div>
-            <div class="space-y-3 text-xs md:text-sm text-slate-700 leading-relaxed">
-                <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
-                    <p class="font-bold text-emerald-950 mb-1">🤖 في هواتف أندرويد (Chrome / Samsung):</p>
-                    <p>اضغط على زر القائمة <b>(⋮)</b> في أعلى المتصفح، ثم اختر <b>"تثبيت التطبيق" (Install App)</b> أو <b>"الإضافة إلى الشاشة الرئيسية"</b> وستظهر الأيقونة فوراً على شاشتك.</p>
-                </div>
-                <div class="bg-sky-50 border border-sky-200 p-3 rounded-xl">
-                    <p class="font-bold text-sky-950 mb-1">🍏 في هواتف آيفون (Safari):</p>
-                    <p>اضغط على أيقونة المشاركة <b>(↑)</b> في أسفل الشاشة، ثم اختر <b>"إضافة إلى الشاشة الرئيسية" (Add to Home Screen)</b>.</p>
-                </div>
-            </div>
-            <button onclick="closePwaGuideModal()" class="w-full bg-indigo-600 text-white font-bold py-2.5 rounded-xl text-sm">حسناً، فهمت</button>
-        </div>
-    </div>
+    <!-- =============================================================== -->
+    <!-- MODALS (Student Login, Staff Login, Video, PWA, Input, Confirm) -->
+    <!-- =============================================================== -->
 
-    <!-- نافذة دخول الطالب (محصورة بالرموز المضافة من المدير فقط + النظام المدمج) -->
-    <div id="student-reg-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border-t-4 border-indigo-600">
-            <div class="flex justify-between items-center border-b pb-2">
-                <div>
-                    <h3 class="text-lg font-extrabold text-indigo-950">👨‍🎓 تسجيل دخول الطالب المعتمد</h3>
-                    <p class="text-xs text-slate-500">الدخول مقتصر على الرموز المعتمدة • جلسة واحدة نشطة وبصمة محصّنة</p>
-                </div>
-                <button id="close-reg-btn" onclick="closeStudentRegModal()" class="hidden text-slate-400 hover:text-slate-600 font-bold text-xl">&times;</button>
-            </div>
-            <div id="inapp-browser-warning" class="hidden bg-amber-50 border border-amber-300 text-amber-900 p-2.5 rounded-xl text-[11px] font-bold leading-relaxed">
-                💡 نصيحة: يفضّل فتح المنصة في متصفح <b>Chrome</b> (اضغط النقاط الثلاث ⋮ ← الفتح في Chrome) لضمان ثبات بصمة جهازك.
-            </div>
-            <div id="reg-security-alert" class="hidden bg-rose-50 border border-rose-300 text-rose-800 p-3 rounded-xl text-xs font-bold leading-relaxed">⚠️ يرجى إدخال رمز الطالب المعتمد من الإدارة (A...) للمتابعة.</div>
-
-            <form onsubmit="saveStudentFirstTime(event)" class="space-y-3.5 text-sm">
-                <div>
-                    <label class="block text-xs font-bold mb-1 text-slate-700">رمز الطالب المسلّم من الإدارة (يبدأ بحرف A):</label>
-                    <input type="text" id="reg-student-code" required placeholder="مثال: A101" dir="ltr" oninput="checkSecretHostCode(this.value)" class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50 text-left uppercase font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <p class="text-[11px] text-slate-500 mt-1">🛡️ يعمل الرمز على جلسة واحدة نشطة، ويُقفل تلقائياً عند تجاوز 3 تبديلات للأجهزة.</p>
-                </div>
-
-                <!-- عرض الاسم والفرع الرسميين المعتمدين من المدير للقراءة فقط -->
-                <div id="reg-official-info-wrapper" class="bg-indigo-50/80 border border-indigo-200 rounded-xl p-3 space-y-2 text-xs">
-                    <div class="flex justify-between items-center">
-                        <span class="font-bold text-slate-600">الاسم الرسمي المعتمد:</span>
-                        <span id="reg-official-name-preview" class="font-extrabold text-indigo-950">يُعرض تلقائياً عند مطابقة الرمز</span>
-                    </div>
-                    <div class="flex justify-between items-center">
-                        <span class="font-bold text-slate-600">الفرع المعتمد:</span>
-                        <span id="reg-official-branch-preview" class="font-extrabold text-emerald-800">-</span>
+    <!-- Student / Host Login Modal -->
+    <div id="student-reg-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-[#161b33] w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 border border-indigo-500/30 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <img id="modal-app-icon" src="./icon-192.png?v=16" alt="الشعار" class="w-11 h-11 rounded-2xl border border-amber-400/50"/>
+                    <div>
+                        <h3 class="font-extrabold text-base text-indigo-950 dark:text-white">دخول الطالب — منصة العاشر</h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">أدخل رمزك المعتمد من الإدارة للمتابعة</p>
                     </div>
                 </div>
+                <button type="button" id="close-reg-btn" onclick="closeStudentRegModal()" class="hidden w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                    <span class="material-symbols-outlined text-[18px]">close</span>
+                </button>
+            </div>
 
-                <!-- الحقل المخفي لكلمة المرور (يظهر فقط عند كتابة H) -->
-                <div id="secret-host-pin-wrapper" class="hidden bg-cyan-50 p-3 rounded-xl border border-cyan-300 space-y-1.5">
-                    <label class="block text-xs font-extrabold text-cyan-950">🔑 كلمة المرور الخاصة بهذا الرمز:</label>
-                    <input type="password" id="reg-secret-host-pin" placeholder="أدخل كلمة المرور..." class="w-full border border-cyan-400 rounded-lg p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600 text-sm">
+            <div id="reg-security-alert" class="hidden p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-bold leading-relaxed"></div>
+
+            <div id="inapp-browser-warning" class="hidden p-3 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-900 dark:text-amber-200 text-[11px] font-bold leading-relaxed">
+                💡 تنبيه: إذا فتحت الرابط من داخل واتساب أو تليغرام، يُنصح بفتحه في المتصفح الخارجي (Chrome / Safari) لضمان حفظ الجلسة واستقرار البث.
+            </div>
+
+            <form onsubmit="saveStudentFirstTime(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-extrabold mb-1">كود الطالب التعريفي (مثال: A101)</label>
+                    <input id="reg-student-code" required type="text" dir="ltr" autocomplete="off" oninput="checkSecretHostCode(this.value)" placeholder="A101" class="w-full text-center font-mono font-extrabold text-base tracking-widest rounded-2xl border-indigo-500/30 py-3"/>
                 </div>
 
-                <button type="submit" id="reg-submit-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 rounded-xl shadow transition">✅ تسجيل الدخول وتفعيل الجلسة</button>
-
-                <div class="pt-2.5 border-t text-center flex justify-center gap-4 text-xs">
-                    <button type="button" onclick="switchFromRegToStaff('teacher')" class="text-amber-700 font-bold hover:underline">أنا أستاذ المادة 👨‍🏫</button>
-                    <button type="button" onclick="switchFromRegToStaff('admin')" class="text-rose-700 font-bold hover:underline">أنا مدير المنصة 👑</button>
+                <div id="reg-official-info-wrapper" class="p-3 rounded-2xl bg-indigo-500/5 border border-indigo-500/15 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 block">الاسم المعتمد</span>
+                        <strong id="reg-official-name-preview" class="text-indigo-950 dark:text-indigo-100">يُعرض تلقائياً عند مطابقة الرمز</strong>
+                    </div>
+                    <span id="reg-official-branch-preview" class="bg-indigo-500/15 text-lms-primary dark:text-indigo-300 px-2.5 py-1 rounded-full font-extrabold text-[11px]">-</span>
                 </div>
+
+                <div id="secret-host-pin-wrapper" class="hidden">
+                    <label class="block text-xs font-extrabold mb-1 text-cyan-700 dark:text-cyan-300">🔑 كلمة مرور جهاز البث</label>
+                    <input id="reg-secret-host-pin" type="password" dir="ltr" placeholder="أدخل كلمة المرور" class="w-full text-center rounded-2xl border-cyan-500/40 py-2.5 text-sm"/>
+                </div>
+
+                <button type="submit" id="reg-submit-btn" class="w-full bg-lms-primary hover:bg-indigo-700 text-white py-3 rounded-2xl font-extrabold text-sm shadow-lg shadow-indigo-500/20 transition">✅ تسجيل الدخول وتفعيل الجلسة</button>
             </form>
+
+            <div class="pt-2 border-t border-indigo-500/15 flex items-center justify-center gap-4 text-xs font-bold">
+                <button type="button" onclick="switchFromRegToStaff('teacher')" class="text-amber-700 dark:text-amber-300 hover:underline">👨‍🏫 أنا أستاذ المادة</button>
+                <span class="text-slate-300">•</span>
+                <button type="button" onclick="switchFromRegToStaff('admin')" class="text-rose-600 dark:text-rose-400 hover:underline">👑 أنا مدير المنصة</button>
+            </div>
         </div>
     </div>
 
-    <!-- نافذة تسجيل الدخول (للأستاذ أو المدير فقط) -->
-    <div id="login-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div class="flex justify-between items-center border-b pb-2">
-                <h3 id="login-modal-title" class="text-lg font-extrabold text-indigo-950">تسجيل الدخول</h3>
-                <button onclick="cancelStaffLogin()" class="text-slate-400 hover:text-slate-600 font-bold text-xl">&times;</button>
+    <!-- Staff Login Modal (Teacher / Admin) -->
+    <div id="login-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#161b33] w-full max-w-sm rounded-3xl p-6 border border-indigo-500/30 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="login-modal-title" class="font-extrabold text-base text-indigo-950 dark:text-white">دخول الكادر</h3>
+                <button type="button" onclick="cancelStaffLogin()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                    <span class="material-symbols-outlined text-[18px]">close</span>
+                </button>
             </div>
-            <div id="staff-security-alert" class="hidden bg-rose-50 border border-rose-300 text-rose-800 p-3 rounded-xl text-xs font-bold leading-relaxed"></div>
+            <div id="staff-security-alert" class="hidden p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-bold"></div>
 
-            <div id="teacher-login-fields" class="space-y-3">
-                <div class="bg-amber-50 border border-amber-200 p-2.5 rounded-lg text-[11px] text-amber-900">🔒 حماية الحساب: يرتبط حساب الأستاذ تلقائياً بأول هاتف/حاسوب يسجل الدخول منه لمنع الاختراق.</div>
+            <div id="teacher-login-fields" class="hidden space-y-3">
                 <div>
-                    <label class="block text-xs font-bold mb-1">اختر اسم الأستاذ:</label>
-                    <select id="login-teacher-select" class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50 text-sm"></select>
+                    <label class="block text-xs font-bold mb-1">اختر اسم الأستاذ</label>
+                    <select id="login-teacher-select" class="w-full rounded-2xl border-slate-300 text-xs py-2.5"></select>
                 </div>
                 <div>
-                    <label class="block text-xs font-bold mb-1">الرقم السري الخاص بالأستاذ:</label>
-                    <input type="password" id="login-teacher-pin" placeholder="أدخل رقمك السري..." class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50 text-sm">
+                    <label class="block text-xs font-bold mb-1">الرمز السري (PIN)</label>
+                    <input id="login-teacher-pin" type="password" dir="ltr" placeholder="••••" class="w-full text-center rounded-2xl border-slate-300 text-sm py-2.5"/>
                 </div>
             </div>
 
             <div id="admin-login-fields" class="hidden space-y-3">
-                <div class="bg-rose-50 border border-rose-200 p-3 rounded-lg text-xs text-rose-900">👑 هذا القسم مخصص لمدير المنصة فقط، وهو محمي ببصمة جهاز المدير الشخصي ضد أي اختراق.</div>
                 <div>
-                    <label class="block text-xs font-bold mb-1">الرقم السري للمدير العام:</label>
-                    <input type="password" id="login-admin-pin" placeholder="أدخل كلمة مرور المدير..." class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50 text-sm">
+                    <label class="block text-xs font-bold mb-1">كلمة مرور المدير العام</label>
+                    <input id="login-admin-pin" type="password" dir="ltr" placeholder="••••••••" class="w-full text-center rounded-2xl border-slate-300 text-sm py-2.5"/>
                 </div>
             </div>
 
-            <div class="flex justify-end gap-2 pt-2">
-                <button onclick="cancelStaffLogin()" class="bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-xs font-bold">إلغاء</button>
-                <button id="staff-login-submit-btn" onclick="confirmStaffLogin()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-xs font-bold shadow">دخول وتحقق من بصمة الجهاز</button>
+            <div class="flex gap-2">
+                <button type="button" id="staff-login-submit-btn" onclick="confirmStaffLogin()" class="flex-1 bg-lms-primary hover:bg-indigo-700 text-white py-2.5 rounded-2xl font-extrabold text-xs transition">تسجيل الدخول</button>
+                <button type="button" onclick="cancelStaffLogin()" class="px-4 py-2.5 rounded-2xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
             </div>
         </div>
     </div>
 
-    <!-- ربط ملف البرمجة المستقل برقم إصدار لمنع الكاش القديم عند الطلاب -->
-    <script src="app.js?v=13"></script>
+    <!-- Video Player Modal -->
+    <div id="video-player-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] hidden items-center justify-center p-3 sm:p-4">
+        <div class="bg-[#0e1224] w-full max-w-3xl rounded-3xl overflow-hidden border border-indigo-400/30 shadow-2xl">
+            <div class="px-4 py-3 bg-lms-navy text-white flex items-center justify-between gap-2">
+                <h3 id="video-modal-title" class="font-extrabold text-xs sm:text-sm truncate">🎬 مشغّل الدرس</h3>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="video-external-link" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-xl font-bold">فتح خارجياً ↗</a>
+                    <button type="button" onclick="closeVideoPlayer()" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"><span class="material-symbols-outlined text-[18px]">close</span></button>
+                </div>
+            </div>
+            <div id="video-iframe-container" class="w-full aspect-video bg-black"></div>
+        </div>
+    </div>
+
+    <!-- PWA Install Guide Modal -->
+    <div id="pwa-guide-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#161b33] w-full max-w-sm rounded-3xl p-5 border border-indigo-500/30 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="font-extrabold text-sm">📲 تثبيت «منصة العاشر» على جهازك</h3>
+                <button type="button" onclick="closePwaGuideModal()"><span class="material-symbols-outlined">close</span></button>
+            </div>
+            <div class="space-y-2 text-xs">
+                <div class="p-3 rounded-2xl bg-indigo-500/10"><strong>📱 أندرويد (Chrome):</strong> اضغط قائمة المتصفح (⋮) ثم اختر «تثبيت التطبيق» أو «الإضافة إلى الشاشة الرئيسية».</div>
+                <div class="p-3 rounded-2xl bg-amber-500/10"><strong>🍏 آيفون (Safari):</strong> اضغط زر المشاركة (⬆️) بالأسفل ثم اختر «إضافة إلى الشاشة الرئيسية».</div>
+            </div>
+            <button type="button" onclick="closePwaGuideModal()" class="w-full bg-lms-primary text-white py-2.5 rounded-2xl text-xs font-extrabold">فهمت ✓</button>
+        </div>
+    </div>
+
+    <!-- Custom Input Modal (Replaces browser prompt()) -->
+    <div id="custom-input-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[70] hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#161b33] w-full max-w-md rounded-3xl p-5 border border-indigo-500/30 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 id="input-modal-title" class="font-extrabold text-sm text-indigo-950 dark:text-white">إدخال</h3>
+                <button type="button" onclick="closeInputModal()"><span class="material-symbols-outlined">close</span></button>
+            </div>
+            <p id="input-modal-subtitle" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed"></p>
+            <input id="input-modal-field" type="text" class="w-full rounded-2xl border-slate-300 text-xs py-2.5 px-3"/>
+            <select id="input-modal-select" class="hidden w-full rounded-2xl border-slate-300 text-xs py-2.5 px-3"></select>
+            <div class="flex gap-2 pt-1">
+                <button type="button" id="input-modal-ok-btn" class="flex-1 bg-lms-primary text-white py-2.5 rounded-2xl text-xs font-extrabold">حفظ ✓</button>
+                <button type="button" onclick="closeInputModal()" class="px-4 py-2.5 rounded-2xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Modal (Replaces browser confirm()) -->
+    <div id="custom-confirm-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[70] hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#161b33] w-full max-w-sm rounded-3xl p-5 border border-indigo-500/30 shadow-2xl space-y-3">
+            <h3 id="confirm-modal-title" class="font-extrabold text-sm text-indigo-950 dark:text-white">تأكيد الإجراء</h3>
+            <p id="confirm-modal-message" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line"></p>
+            <div class="flex gap-2 pt-1">
+                <button type="button" id="confirm-modal-ok-btn" class="flex-1 bg-lms-primary text-white py-2.5 rounded-2xl text-xs font-extrabold">تأكيد</button>
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2.5 rounded-2xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./app.js?v=16" defer></script>
 </body>
 </html>

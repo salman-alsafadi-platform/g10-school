@@ -4,9 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>المنصة التعليمية الافتراضية - النسخة الخفيفة (الصف العاشر)</title>
-    <meta name="theme-color" content="#1e1b4b">
+    <meta name="theme-color" content="#1E1B4B">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
 
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" media="print" onload="this.media='all'">
 
@@ -493,10 +496,11 @@
 
     <script>
         // =========================================================================
-        // النسخة الخفيفة الآمنة (lite.html - الإصدار v13)
+        // النسخة الخفيفة الآمنة (lite.html - الإصدار v16)
         // فصل العلمي والأدبي في البرنامج + تحديث تلقائي آمن + واجهة نظيفة
         // =========================================================================
-        var APP_VERSION = "13";
+        var APP_VERSION = "16";
+        var DEFAULT_WORKER_URL = "https://edu-platform-proxy.munafjamoll121.workers.dev";
         var DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbzoOp5PCZdUxl8shKoJm5oGak7bhc8wwmPr1gGItWw_UaBfZfVKNUCgtMlTX0OWJX1EYA/exec";
         var WEEK_DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
         var BREAK_1_TIME = "09:30 - 09:45";
@@ -518,6 +522,7 @@
         var lookupDebounceTimer = null;
         var jsDayNow = new Date().getDay();
         var selectedScheduleDay = (jsDayNow >= 0 && jsDayNow <= 4) ? jsDayNow : 0;
+        var userPickedScheduleDay = false;
 
         // =========================================================================
         // 1. أدوات الحماية والتطبيع والتحديث التلقائي الآمن
@@ -798,6 +803,12 @@
             return sanitizeUrl(saved) || DEFAULT_CLOUD_URL;
         }
 
+        function getActiveWorkerUrl() {
+            var saved = "";
+            try { saved = localStorage.getItem('g10_worker_url') || ""; } catch (e) {}
+            return (sanitizeUrl(saved) || sanitizeUrl(DEFAULT_WORKER_URL)).replace(/\/+$/, "");
+        }
+
         function savePublicCacheLocal() {
             dailyMeetLinks.weeklySchedule = weeklySchedule;
             try {
@@ -881,16 +892,23 @@
 
             if (!silentBadge) updateSyncBadge("⬆️ جارٍ التثبيت...", "badge-sync-wait");
             try {
-                var res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({
-                        action: action,
-                        payload: payload || {},
-                        token: ""
-                    })
+                var bodyStr = JSON.stringify({
+                    action: action,
+                    payload: payload || {},
+                    token: ""
                 });
-                var data = await res.json();
+                var data = null;
+                var wUrl = getActiveWorkerUrl();
+                if (wUrl) {
+                    try {
+                        var wRes = await fetch(wUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: bodyStr });
+                        if (wRes.ok) data = await wRes.json();
+                    } catch (we) {}
+                }
+                if (!data) {
+                    var res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: bodyStr });
+                    data = await res.json();
+                }
                 if (!silentBadge) {
                     updateSyncBadge(data && data.ok ? "🟢 متصل" : "🔴 تعذر الاتصال",
                         data && data.ok ? "badge-sync-ok" : "badge-sync-err");
@@ -916,8 +934,18 @@
                     query += "&sessionId=" + encodeURIComponent(MY_SESSION_ID || "");
                 }
 
-                var res = await fetch(url + query, { redirect: "follow" });
-                var data = await res.json();
+                var data = null;
+                var wUrl = getActiveWorkerUrl();
+                if (wUrl) {
+                    try {
+                        var wRes = await fetch(wUrl + query, { redirect: "follow" });
+                        if (wRes.ok) data = await wRes.json();
+                    } catch (we) {}
+                }
+                if (!data) {
+                    var res = await fetch(url + query, { redirect: "follow" });
+                    data = await res.json();
+                }
 
                 if (!data || !data.ok) {
                     updateSyncBadge("⚠️ بانتظار البيانات", "badge-sync-wait");
@@ -926,6 +954,14 @@
 
                 if (data.appVersion) {
                     checkAutoUpdate(data.appVersion);
+                }
+                if (typeof data.serverDay === "number" && data.serverDay >= 0 && data.serverDay <= 6) {
+                    if (jsDayNow !== data.serverDay) {
+                        jsDayNow = data.serverDay;
+                        if (!userPickedScheduleDay) {
+                            selectedScheduleDay = (jsDayNow >= 0 && jsDayNow <= 4) ? jsDayNow : 0;
+                        }
+                    }
                 }
 
                 if (Array.isArray(data.lessons)) lessons = data.lessons;
@@ -1304,6 +1340,7 @@
         }
 
         function selectScheduleDay(dayIdx) {
+            userPickedScheduleDay = true;
             selectedScheduleDay = dayIdx;
             renderWeeklySchedule();
         }
