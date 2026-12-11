@@ -1,10 +1,10 @@
-const CACHE_NAME = 'edu-platform-v16';
+const CACHE_NAME = 'edu-platform-v17';
 const FONT_CACHE = 'edu-fonts-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=16',
-  './app.js?v=16',
+  './styles.css?v=17',
+  './app.js?v=17',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -109,6 +109,7 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  const isBell = Boolean(payload.bell) || /جرس|حصة|استراحة|08:00/i.test((payload.title || '') + ' ' + (payload.body || ''));
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
@@ -116,7 +117,7 @@ self.addEventListener('push', (event) => {
       badge: './icon-192.png',
       dir: 'rtl',
       lang: 'ar',
-      vibrate: [150, 70, 150],
+      vibrate: isBell ? [280, 90, 280, 90, 420] : [150, 70, 150],
       tag: payload.tag || 'edu-push',
       renotify: true,
       data: { url: payload.url || './index.html' }

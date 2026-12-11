@@ -4,7 +4,7 @@
 // هوية بصرية جديدة + وضع ليلي + Spotlight Pill + بحث فوري + تنبيهات + PWA
 // =========================================================================
 
-const APP_VERSION = "16";
+const APP_VERSION = "17";
 const MAX_DEVICE_SWITCHES = 3;
 const WEEK_DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const BREAK_1_TIME = "09:30 - 09:45";
@@ -749,6 +749,130 @@ function addLocalNotification({ type = 'info', title, body, tab = 'subjects-tab'
     if (deviceNotifEnabled) {
         playAlertFeedback();
         showOSNotification(title, body);
+    }
+}
+
+
+// =========================================================================
+// 7ج. جرس المدرسة التلقائي (08:00 صباحاً + كل حصة واستراحة)
+// =========================================================================
+let lastTriggeredBellSlot = safeParseJSON(localStorage.getItem('g10_last_bell_slot'), "");
+
+function playSchoolBellFeedback(showNotice = false) {
+    try { if (navigator.vibrate) navigator.vibrate([280, 90, 280, 90, 420]); } catch (e) {}
+    try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+            const ctx = new AC();
+            const now = ctx.currentTime;
+            // رنين جرس مدرسي مزدوج النبرة (حلقات متتابعة مثل جرس المدرسة)
+            const rings = [0, 0.36, 0.72, 1.15, 1.51];
+            rings.forEach((offset, idx) => {
+                const dur = idx >= 3 ? 0.32 : 0.24;
+                [1046.5, 1318.5, 1567.98].forEach((freq, hIdx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = hIdx === 0 ? 'triangle' : 'sine';
+                    osc.frequency.setValueAtTime(freq, now + offset);
+                    gain.gain.setValueAtTime(hIdx === 0 ? 0.16 : 0.07, now + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, now + offset + dur);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + offset);
+                    osc.stop(now + offset + dur + 0.02);
+                });
+            });
+        }
+    } catch (e) {}
+    if (showNotice) showToast("🔔 رنّ جرس المدرسة!", "info");
+}
+
+function getDamascusNowHM() {
+    try {
+        const parts = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Asia/Damascus",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false
+        }).formatToParts(new Date());
+        const map = {};
+        for (const p of parts) map[p.type] = p.value;
+        return {
+            hh: Number(map.hour),
+            mm: Number(map.minute),
+            hm: `${map.hour}:${map.minute}`
+        };
+    } catch (e) {
+        const d = new Date();
+        const hh = d.getHours();
+        const mm = d.getMinutes();
+        return { hh, mm, hm: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}` };
+    }
+}
+
+function getSchoolBellEventsToday() {
+    const times = (weeklySchedule && Array.isArray(weeklySchedule.periodTimes) && weeklySchedule.periodTimes.length === 6)
+        ? weeklySchedule.periodTimes
+        : defaultPeriodTimes;
+    const events = [
+        { hm: "08:00", title: "🔔 جرس بداية الدوام الصباحي (08:00)", body: "دقّ جرس المدرسة لبداية اليوم الدراسي — استعد للحصة الأولى.", tab: "subjects-tab" }
+    ];
+
+    times.forEach((rangeStr, idx) => {
+        const parts = String(rangeStr || "").split("-");
+        const startRaw = (parts[0] || "").trim();
+        const mStart = startRaw.match(/^(\d{1,2}):(\d{2})/);
+        if (mStart) {
+            let h = Number(mStart[1]);
+            const min = mStart[2];
+            // تحويل توقيت الظهر/بعد الظهر (مثل 01:00 = 13:00) إذا كان أقل من 07:00
+            if (h > 0 && h < 7) h += 12;
+            const startHm = `${String(h).padStart(2, '0')}:${min}`;
+            if (startHm !== "08:00") {
+                events.push({
+                    hm: startHm,
+                    title: `🔔 جرس الحصة ${idx + 1} (${startHm})`,
+                    body: `انتهت الاستراحة — دقّ جرس الحصة رقم ${idx + 1}.`,
+                    tab: "schedule-tab"
+                });
+            }
+        }
+    });
+
+    events.push(
+        { hm: "09:30", title: "☕🔔 جرس الاستراحة الأولى (09:30)", body: "دقّ جرس الاستراحة الأولى لمدة 15 دقيقة.", tab: "schedule-tab" },
+        { hm: "11:15", title: "☕🔔 جرس الاستراحة الثانية (11:15)", body: "دقّ جرس الاستراحة الثانية لمدة 15 دقيقة.", tab: "schedule-tab" }
+    );
+
+    return events;
+}
+
+function checkSchoolBellSchedule() {
+    // أيام الدوام الرسمية الأحد (0) إلى الخميس (4)
+    const dayIdx = (typeof jsDayNow === "number") ? jsDayNow : new Date().getDay();
+    if (dayIdx === 5 || dayIdx === 6) return;
+
+    const now = getDamascusNowHM();
+    const todayIso = getTodayISO(0);
+    const events = getSchoolBellEventsToday();
+    const matched = events.find(ev => ev.hm === now.hm);
+    if (!matched) return;
+
+    const slotKey = `${todayIso}_${matched.hm}`;
+    if (lastTriggeredBellSlot === slotKey) return;
+
+    lastTriggeredBellSlot = slotKey;
+    safeSetLocal('g10_last_bell_slot', slotKey);
+
+    addLocalNotification({
+        type: 'live',
+        title: matched.title,
+        body: matched.body,
+        tab: matched.tab || 'schedule-tab'
+    });
+    playSchoolBellFeedback(false);
+    if (deviceNotifEnabled) {
+        showOSNotification(matched.title, matched.body);
     }
 }
 
@@ -1559,6 +1683,9 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     fetchFromCloud(false, true, false, true);
+
+    checkSchoolBellSchedule();
+    setInterval(checkSchoolBellSchedule, 20000);
 
     // مزامنة ذكية: تتوقف تلقائياً عندما يكون التطبيق بالخلفية
     setInterval(() => {
